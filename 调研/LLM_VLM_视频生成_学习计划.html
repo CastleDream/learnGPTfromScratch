@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM / VLM / 文生视频 系统学习计划</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --surface:#ffffff; --ink:#1f2430; --muted:#5b6478;
+    --line:#e6e9f0; --brand:#4f46e5; --brand-soft:#eef0ff;
+    --llm:#4f46e5; --llm-bg:#eef0ff;
+    --vlm:#0e9384; --vlm-bg:#e7f7f4;
+    --vid:#d9466b; --vid-bg:#fdeef3;
+    --res:#b45309; --res-bg:#fdf3e4;
+    --shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px rgba(16,24,40,.06);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.75;font-size:15px}
+  a{color:var(--brand);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+
+  /* top bar */
+  header.hero{background:linear-gradient(135deg,#4f46e5 0%,#6d5ef7 45%,#8b6ff0 100%);color:#fff;padding:54px 0 46px}
+  .hero h1{margin:0 0 12px;font-size:32px;letter-spacing:.5px}
+  .hero p{margin:6px 0;max-width:900px;color:#eef0ff}
+  .hero .tags{margin-top:20px;display:flex;flex-wrap:wrap;gap:10px}
+  .hero .tags span{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);
+    padding:5px 13px;border-radius:999px;font-size:13px}
+  .hero .profile{margin-top:22px;background:rgba(255,255,255,.12);border-left:4px solid #ffd166;
+    padding:14px 18px;border-radius:8px;font-size:14px;max-width:920px}
+  .hero .profile b{color:#ffe08a}
+
+  /* nav */
+  nav.toc{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line)}
+  nav.toc .wrap{display:flex;gap:6px;overflow-x:auto;padding:10px 24px}
+  nav.toc a{white-space:nowrap;padding:6px 13px;border-radius:8px;color:var(--muted);font-size:13.5px;font-weight:600}
+  nav.toc a:hover{background:var(--brand-soft);color:var(--brand);text-decoration:none}
+
+  section{padding:44px 0 8px}
+  .sec-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .sec-head .dot{width:12px;height:12px;border-radius:50%;flex:none}
+  h2{font-size:25px;margin:0}
+  .sec-sub{color:var(--muted);margin:6px 0 22px;font-size:14.5px;max-width:960px}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;
+    padding:20px 22px;box-shadow:var(--shadow);margin-bottom:18px}
+  .card h3{margin:0 0 12px;font-size:17px}
+
+  /* roadmap */
+  .roadmap{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+  .stage{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;
+    box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .stage:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--brand)}
+  .stage .no{font-size:12px;font-weight:700;color:var(--brand);letter-spacing:1px}
+  .stage h4{margin:6px 0 8px;font-size:16px}
+  .stage p{margin:0;color:var(--muted);font-size:13.5px}
+  .stage .meta{margin-top:10px;font-size:12px;color:var(--muted)}
+  .stage .meta b{color:var(--ink)}
+  .stage.s2:before{background:var(--vlm)} .stage.s2 .no{color:var(--vlm)}
+  .stage.s3:before{background:var(--vid)} .stage.s3 .no{color:var(--vid)}
+  .stage.s4:before{background:var(--res)} .stage.s4 .no{color:var(--res)}
+
+  .note{background:#fff9e9;border:1px solid #f5e3b0;border-radius:10px;padding:12px 16px;font-size:13.5px;color:#6b5417;margin:0 0 20px}
+  .note b{color:#8a5a00}
+
+  /* timeline */
+  .tl{position:relative;padding-left:22px}
+  .tl:before{content:"";position:absolute;left:5px;top:4px;bottom:4px;width:2px;background:var(--line)}
+  .tl-item{position:relative;margin-bottom:16px}
+  .tl-item:before{content:"";position:absolute;left:-21px;top:6px;width:11px;height:11px;border-radius:50%;
+    background:var(--surface);border:3px solid var(--brand)}
+  .vlm .tl-item:before{border-color:var(--vlm)} .vid .tl-item:before{border-color:var(--vid)}
+  .tl-date{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.4px}
+  .tl-title{font-weight:700;font-size:15px;margin:1px 0 3px}
+  .tl-title .cn{font-weight:600;color:var(--ink)}
+  .tl-desc{font-size:13.5px;color:#414a5c}
+  .badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:6px;margin-left:8px;vertical-align:middle}
+  .b-key{background:var(--llm-bg);color:var(--llm)} .vlm .b-key{background:var(--vlm-bg);color:var(--vlm)}
+  .vid .b-key{background:var(--vid-bg);color:var(--vid)}
+  .b-tr{background:#eef2f7;color:#475569}
+
+  /* resource table */
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#fafbfe;color:var(--muted);font-size:12px;letter-spacing:.3px;text-transform:uppercase}
+  tr:last-child td{border-bottom:none}
+  td .t{font-weight:700;color:var(--ink)}
+  td .d{color:var(--muted);font-size:12.8px;display:block;margin-top:2px}
+  .pill{display:inline-block;font-size:11px;padding:1px 8px;border-radius:6px;background:var(--res-bg);color:var(--res);font-weight:600}
+  .pill.free{background:#e7f7ee;color:#0f8a4d} .pill.paid{background:#fdeef3;color:var(--vid)}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:820px){.grid2{grid-template-columns:1fr}.hero h1{font-size:26px}}
+
+  ul.clean{margin:8px 0 0;padding-left:20px}
+  ul.clean li{margin-bottom:7px}
+  .k{background:#eef0ff;color:var(--brand);padding:1px 6px;border-radius:5px;font-size:12.5px;font-weight:600}
+
+  footer{padding:30px 0 50px;color:var(--muted);font-size:12.5px;text-align:center}
+  @media print{nav.toc{display:none}header.hero{background:#4f46e5 -webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>LLM / VLM / 文生视频 系统学习计划</h1>
+    <p>面向已有深度学习与 NLP / CV 基础的研究者，聚焦<b>模型本身</b>（架构、目标函数、训练范式、推理机制），而非分布式训练 / 推理部署等 infra 细节。</p>
+    <div class="tags">
+      <span>📐 论文时间线 + 关键贡献</span><span>📚 书籍与综述</span>
+      <span>🧰 GitHub 仓库</span><span>🎬 B 站课程</span><span>✍️ 专家博客</span>
+    </div>
+    <div class="profile">
+      <b>为你的背景量身裁剪：</b>你有 NLP 情感分析课题底子（BERT 时代预训练/微调范式已熟），又做过 OCR、医疗影像和常规 CV，深度学习工具链与基本概念掌握良好。因此本计划<b>跳过 DL 入门与基础设施</b>，直接进入「Transformer 之后」的模型演进主线，并在 VLM / 视频部分复用你的视觉背景（ViT、对比学习、扩散）降低理解成本。
+    </div>
+  </div>
+</header>
+
+<nav class="toc">
+  <div class="wrap">
+    <a href="#roadmap">学习路径</a>
+    <a href="#llm">① LLM</a>
+    <a href="#vlm">② VLM</a>
+    <a href="#video">③ 文生视频</a>
+    <a href="#books">书籍 / 综述</a>
+    <a href="#repos">GitHub 仓库</a>
+    <a href="#courses">B 站课程</a>
+    <a href="#blogs">专家博客</a>
+  </div>
+</nav>
+
+<!-- ============ ROADMAP ============ -->
+<section id="roadmap">
+  <div class="wrap">
+    <div class="sec-head"><span class="dot" style="background:var(--brand)"></span><h2>整体学习路径</h2></div>
+    <p class="sec-sub">四个阶段循序渐进。每阶段都遵循同一节奏：<b>先读一篇综述建立地图 → 按时间线精读关键论文 → 用一个仓库动手复现/微调 → 用博客与前沿报告更新认知</b>。</p>
+    <div class="note">⚠️ 这三个方向共享同一套底层积木：<b>Transformer → 自监督预训练 → 对齐（SFT/RLHF/DPO）→ 扩散/流匹配 → 推理时扩展</b>。先吃透 LLM，VLM 和视频会快很多——它们本质是「把这套积木接到图像/视频模态上」。</div>
+    <div class="roadmap">
+      <div class="stage">
+        <div class="no">STAGE 0 · 基础补缝</div>
+        <h4>Transformer 深潜 + 生成模型入门</h4>
+        <p>你已有基础，此阶段只补关键盲点：Transformer 内部机制、位置编码族、归一化与激活变体、VAE/GAN/Flow/Diffusion 四条生成路线。</p>
+        <div class="meta"><b>产出：</b>能手写 Transformer block；说清四种生成模型差异</div>
+      </div>
+      <div class="stage s2">
+        <div class="no">STAGE 1 · 核心主线</div>
+        <h4>大语言模型（LLM）</h4>
+        <p>架构演进（GPT/BERT→LLaMA→MoE）、预训练与 scaling、对齐三件套、推理模型（CoT→o1→R1/GRPO）。这是后两个方向的基石。</p>
+        <div class="meta"><b>产出：</b>从零手搓 GPT；用 LLaMA-Factory 完成一次 SFT + DPO</div>
+      </div>
+      <div class="stage s3">
+        <div class="no">STAGE 2 · 跨模态</div>
+        <h4>视觉语言模型（VLM）</h4>
+        <p>CLIP 对比学习 → Flamingo/BLIP-2 连接器 → LLaVA 视觉指令微调 → 原生多模态（GPT-4o/Chameleon）。复用你的 CV 背景。</p>
+        <div class="meta"><b>产出：</b>跑通并 LoRA 微调一个 LLaVA / Qwen-VL</div>
+      </div>
+      <div class="stage s4">
+        <div class="no">STAGE 3 · 生成前沿</div>
+        <h4>文生视频</h4>
+        <p>视频扩散 → DiT → Sora 时空 patch → 开源复现（CogVideoX/HunyuanVideo/Wan）→ 蒸馏与音视频联合生成。</p>
+        <div class="meta"><b>产出：</b>跑通一个开源 DiT 视频模型并做 LoRA</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ LLM ============ -->
+<section id="llm">
+  <div class="wrap">
+    <div class="sec-head"><span class="dot" style="background:var(--llm)"></span><h2>① 大语言模型（LLM）</h2></div>
+    <p class="sec-sub">模型视角的四条主线：<b>架构</b>（decoder-only / MoE / SSM）、<b>预训练</b>（目标函数与 scaling law）、<b>对齐</b>（RLHF → DPO）、<b>推理</b>（CoT → RLVR/GRPO）。下表按时间线组织，<span class="badge b-key">核心</span> 标记必读。</p>
+
+    <div class="card">
+      <h3>论文时间线与关键贡献</h3>
+      <div class="tl">
+        <div class="tl-item"><div class="tl-date">2017.06</div>
+          <div class="tl-title">Attention Is All You Need <span class="cn">— Transformer <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">Vaswani et al. 提出纯注意力架构，摒弃 RNN/CNN。自注意力实现全局依赖建模与并行训练，多头注意力 + 位置编码 + FFN 的结构成为此后一切大模型的骨架。</div></div>
+        <div class="tl-item"><div class="tl-date">2018.06 / 2018.10</div>
+          <div class="tl-title">GPT-1 & BERT <span class="cn">— 两条预训练路线 <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">GPT（Radford）用 decoder-only 自回归 + 「预训练→下游微调」；BERT（Devlin）用双向 encoder + MLM。你做情感分析时用的正是后者。理解二者差异是理解后来为何 decoder-only 胜出的起点。</div></div>
+        <div class="tl-item"><div class="tl-date">2019.02 / 2020.05</div>
+          <div class="tl-title">GPT-2 & GPT-3 <span class="cn">— 规模与 in-context learning <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">GPT-2（1.5B）展示零样本多任务；GPT-3（175B）确立 few-shot / in-context learning——无需更新参数，仅靠 prompt 即可完成任务，标志「涌现能力」被发现。</div></div>
+        <div class="tl-item"><div class="tl-date">2020.07</div>
+          <div class="tl-title">Scaling Laws <span class="cn">— Kaplan et al.</span></div>
+          <div class="tl-desc">给出损失与参数量/数据量/算力的幂律关系，把「变大」变成可预测的工程。后续 Chinchilla（2022）修正为参数与数据应等比增长（compute-optimal），直接影响 LLaMA 的训练策略。</div></div>
+        <div class="tl-item"><div class="tl-date">2022.01</div>
+          <div class="tl-title">InstructGPT / RLHF <span class="cn">— 对齐三阶段 <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">Ouyang et al. 确立 SFT → 奖励模型（RM）→ PPO 强化学习的对齐范式，让模型「听懂指令、符合人类偏好」，是 ChatGPT 的技术内核。</div></div>
+        <div class="tl-item"><div class="tl-date">2022.07</div>
+          <div class="tl-title">Chain-of-Thought Prompting <span class="cn">— Wei et al. <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">「Let's think step by step」通过少量思维链示例激发多步推理能力，开启此后整个「推理时计算」研究方向。</div></div>
+        <div class="tl-item"><div class="tl-date">2022.09 – 2022.11</div>
+          <div class="tl-title">FLAN-T5 & ChatGPT <span class="cn">— 指令微调与产品化</span></div>
+          <div class="tl-desc">FLAN 系列证明大规模指令微调显著提升 zero-shot 泛化；ChatGPT 把 RLHF + 对话推向大众，验证对齐的工程价值。</div></div>
+        <div class="tl-item"><div class="tl-date">2023.02</div>
+          <div class="tl-title">LLaMA <span class="cn">— 开源生态基石 <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">Touvron et al. 用「小模型 + 更多 token」训练出 7B~65B 的强开源模型。架构细节值得逐条看：Pre-LN、RMSNorm、SwiGLU、RoPE。它催生了整个开源微调生态。</div></div>
+        <div class="tl-item"><div class="tl-date">2023.03</div>
+          <div class="tl-title">GPT-4 <span class="cn">— 多模态与强推理（技术报告）<span class="badge b-tr">技术报告</span></span></div>
+          <div class="tl-desc">能力大幅跃升并支持图像输入。重点看其技术报告中关于能力评估与「可预测 scaling」的讨论，而非架构细节（未公开）。</div></div>
+        <div class="tl-item"><div class="tl-date">2021.06 / 2023.05</div>
+          <div class="tl-title">LoRA & QLoRA <span class="cn">— 参数高效微调 <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">LoRA（Hu et al.）用低秩矩阵分解冻结主干、只训增量，QLoRA 再加入 4-bit 量化。这是你用单卡把大模型微调跑起来的关键，务必动手。</div></div>
+        <div class="tl-item"><div class="tl-date">2023.10</div>
+          <div class="tl-title">Direct Preference Optimization (DPO) <span class="cn">— 简化对齐 <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">Rafailov et al. 推导出可直接用偏好数据优化的闭式目标，绕开显式奖励模型与 PPO，训练更稳定简单，成为主流对齐方法。</div></div>
+        <div class="tl-item"><div class="tl-date">2023.12 – 2024.12</div>
+          <div class="tl-title">Mixtral / DeepSeek-V2 / V3 <span class="cn">— MoE 与架构效率</span></div>
+          <div class="tl-desc">Mixtral 8×7B 让稀疏 MoE 开源落地；DeepSeek-V2/V3 引入 MLA（多头潜在注意力，压缩 KV Cache）、DeepSeekMoE、MTP（多 token 预测）与 FP8 训练，用极低成本达到前沿性能——模型架构创新的范本。</div></div>
+        <div class="tl-item"><div class="tl-date">2023.12</div>
+          <div class="tl-title">Mamba <span class="cn">— 状态空间模型（SSM）</span></div>
+          <div class="tl-desc">Gu & Dao 提出选择性 SSM，线性复杂度并支持长序列，是 Transformer 之外最受关注的架构挑战者。了解其「选择性扫描」机制即可。</div></div>
+        <div class="tl-item"><div class="tl-date">2024.02</div>
+          <div class="tl-title">GRPO <span class="cn">— 出自 DeepSeekMath <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">Shao et al. 提出组相对策略优化：对同一问题采样一组回答、用组内相对得分作优势，去掉 PPO 的 critic（value network），大幅省显存，是后续推理模型的算法直接前置。</div></div>
+        <div class="tl-item"><div class="tl-date">2024.09</div>
+          <div class="tl-title">OpenAI o1 <span class="cn">— 推理时扩展（技术报告）<span class="badge b-tr">技术报告</span></span></div>
+          <div class="tl-desc">用大规模强化学习训练模型生成长内部思维链，首次把「测试时算力」变成可与「参数规模」并列的新 scaling 维度——「想得越久，答得越准」。方法未公开。</div></div>
+        <div class="tl-item"><div class="tl-date">2024.11</div>
+          <div class="tl-title">RLVR / Tulu 3 <span class="cn">— 可验证奖励强化学习</span></div>
+          <div class="tl-desc">AI2 把「用可自动判定的正确性作奖励（数学/代码）」标准化为 RLVR，成为推理模型后训练的标准范式术语。</div></div>
+        <div class="tl-item"><div class="tl-date">2025.01</div>
+          <div class="tl-title">DeepSeek-R1 <span class="cn">— 开源推理复现 <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">证明纯 RL（rule-based reward + GRPO）即可从基座模型「自发涌现」反思、探索等复杂推理行为（「顿悟时刻」），开源性能比肩 o1，并把蒸馏小模型一并放出。这是当前模型层最值得精读的工作之一。</div></div>
+        <div class="tl-item"><div class="tl-date">2025</div>
+          <div class="tl-title">Kimi k1.5 / Qwen3 <span class="cn">— 长 CoT 与混合思考</span></div>
+          <div class="tl-desc">k1.5 把 RL 定义为预训练数据墙之外的新扩展轴；Qwen3 等引入「思考/非思考」混合模式，推动推理能力默认化。跟踪其技术报告即可。</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>动手路线（模型层，不含 infra）</h3>
+      <ul class="clean">
+        <li><b>从零构建：</b>跟 <span class="k">LLMs-from-scratch</span> 或 Karpathy 的 <span class="k">nanoGPT / ng-video-lecture</span> 手写一个 GPT，逐行理解 attention、KV Cache、采样。</li>
+        <li><b>微调对齐：</b>用 <span class="k">LLaMA-Factory</span> 在小模型上跑一遍 SFT → LoRA → DPO，观察数据在模型行为上的直接作用。</li>
+        <li><b>推理复现：</b>读 <span class="k">DeepSeek-R1</span> 论文 + <span class="k">open-r1</span> 仓库，理解 GRPO 的奖励设计与 rollout 机制（可只做小规模复现实验）。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ VLM ============ -->
+<section id="vlm" class="vlm">
+  <div class="wrap">
+    <div class="sec-head"><span class="dot" style="background:var(--vlm)"></span><h2>② 视觉语言模型（VLM）</h2></div>
+    <p class="sec-sub">你的 CV 背景在这里很吃香。模型演进可归纳为四代：<b>区域特征融合 → 图文对比学习 → 连接器 + 指令微调 → 原生多模态</b>。核心问题始终是：<b>如何把视觉 token 高效地喂给语言模型</b>。</p>
+
+    <div class="card">
+      <h3>论文时间线与关键贡献</h3>
+      <div class="tl">
+        <div class="tl-item"><div class="tl-date">2019 – 2020</div>
+          <div class="tl-title">VisualBERT / ViLBERT / LXMERT / UNITER <span class="cn">— 早期融合</span></div>
+          <div class="tl-desc">用 Region Proposal 提取图像区域特征，与文本 token 一起送入 Transformer 做跨模态融合。了解范式即可，现已非主流。</div></div>
+        <div class="tl-item"><div class="tl-date">2020.10</div>
+          <div class="tl-title">ViT <span class="cn">— 图像 Transformer 化 <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">Dosovitskiy et al. 把图像切成 patch 序列送入 Transformer，统一了视觉与 NLP 的架构语言。这是你从 CV 跨到 VLM 的桥，也是后续所有 VLM 视觉编码器的源头。</div></div>
+        <div class="tl-item"><div class="tl-date">2021.02</div>
+          <div class="tl-title">CLIP <span class="cn">— 对比学习奠基 <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">Radford et al. 用 4 亿图文对做双塔对比学习，获得强大 zero-shot 迁移能力。几乎所有后续 VLM 都拿 CLIP 的视觉编码器当 backbone——必读。</div></div>
+        <div class="tl-item"><div class="tl-date">2022.01 – 2022.12</div>
+          <div class="tl-title">BLIP / Flamingo / CoCa <span class="cn">— 生成式与少样本</span></div>
+          <div class="tl-desc">BLIP 用 bootstrapping caption 统一理解与生成；Flamingo 用 Perceiver Resampler + 门控交叉注意力把冻结视觉编码器接入冻结 LLM，展示少样本 in-context 多模态；CoCa 统一对比与生成目标。<b>Flamingo 的「连接器」思想是直接先导。</b></div></div>
+        <div class="tl-item"><div class="tl-date">2023.01</div>
+          <div class="tl-title">BLIP-2 <span class="cn">— Q-Former 桥接 <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">Li et al. 用轻量 Q-Former 连接冻结的图像编码器与冻结的 LLM，只训练桥接模块。确立「冻结双塔 + 高效 connector」这一高性价比范式。</div></div>
+        <div class="tl-item"><div class="tl-date">2023.04</div>
+          <div class="tl-title">LLaVA <span class="cn">— 视觉指令微调引爆点 <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">Liu et al. 用最简单的线性 projector + GPT-4 生成的视觉指令数据，把 LLM 变成视觉对话助手（NeurIPS 2023 Oral）。配方极简、可复现，直接引爆开源 VLM 浪潮。LLaVA-1.5 仅换 MLP + 学术数据即在 11 项 benchmark 达 SOTA。</div></div>
+        <div class="tl-item"><div class="tl-date">2023.09</div>
+          <div class="tl-title">Qwen-VL <span class="cn">— 开源多功能 VLM</span></div>
+          <div class="tl-desc">阿里开源，统一支持视觉问答、grounding（定位）、文字读取（OCR，与你的背景契合）等任务，成为重要的开源对照系。</div></div>
+        <div class="tl-item"><div class="tl-date">2024.05</div>
+          <div class="tl-title">GPT-4o <span class="cn">— 原生多模态（技术报告）<span class="badge b-tr">技术报告</span></span></div>
+          <div class="tl-desc">把文本/图像/音频统一为 token 在单一模型内端到端处理，低延迟交互。标志从「连接器拼接」转向「原生统一 backbone」，并催生 Chameleon、Emu3 等开源复现。</div></div>
+        <div class="tl-item"><div class="tl-date">2024.09</div>
+          <div class="tl-title">Qwen2-VL <span class="cn">— 动态分辨率 + M-RoPE <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">提出 Naive Dynamic Resolution 与多模态旋转位置编码 M-RoPE，原生支持任意分辨率图像与视频。对你做过的 OCR/文档场景尤其关键——固定缩放会损失文字细节。</div></div>
+        <div class="tl-item"><div class="tl-date">2024 – 2025</div>
+          <div class="tl-title">InternVL 系列 / Qwen2.5-VL <span class="cn">— 缩小开源差距</span></div>
+          <div class="tl-desc">InternVL 用大视觉编码器（InternViT-6B）+ 动态 tiling 处理高分辨率文档/图表；Qwen2.5-VL 结合高分辨率与多模态 RL 后训练，多项指标逼近 GPT-4o，成为 2025 年主流开源底座。</div></div>
+        <div class="tl-item"><div class="tl-date">2024 起</div>
+          <div class="tl-title">MMMU / MathVista / POPE <span class="cn">— 评测驱动的转向</span></div>
+          <div class="tl-desc">大学级多学科、视觉数学、幻觉等 benchmark 暴露 VLM「看得见但推不动」的短板，把研究重心从感知引向真正的多模态推理与可靠性。</div></div>
+        <div class="tl-item"><div class="tl-date">2025 起</div>
+          <div class="tl-title">多模态推理（Vision-R1 / MM-Eureka / R1-V） <span class="cn">— RL 迁移到视觉</span></div>
+          <div class="tl-desc">把 R1 式 GRPO / RLVR 迁移到 VLM，用可验证奖励训练出长视觉思维链，在 MathVista、MMMU 上显著提升。这是 VLM 当前最活跃的前沿。</div></div>
+      </div>
+    </div>
+    <div class="note">🔑 <b>一条主线记忆法：</b>CLIP（学对齐的视觉编码器）→ BLIP-2（Q-Former 桥）→ LLaVA（线性桥 + 指令数据）→ Qwen2-VL/InternVL（高分辨率）→ GPT-4o/Chameleon（原生统一）。抓住「connector 怎么设计」这条线，VLM 就通了。</div>
+  </div>
+</section>
+
+<!-- ============ VIDEO ============ -->
+<section id="video" class="vid">
+  <div class="wrap">
+    <div class="sec-head"><span class="dot" style="background:var(--vid)"></span><h2>③ 文生视频 / 视频生成</h2></div>
+    <p class="sec-sub">先补生成模型基础（VAE / GAN / Flow / Diffusion），再进入主线。模型演进的核心是：<b>3D VAE 压缩 → 潜空间扩散 → DiT 骨干 → 时空 patch → 流匹配/蒸馏 → 音视频联合</b>。</p>
+
+    <div class="card">
+      <h3>生成模型前置（Stage 0 补缝）</h3>
+      <p style="margin:0;color:var(--muted);font-size:13.5px">按时间线快速过一遍，理解「从噪声到数据」的建模思路：2015 扩散思想萌芽（Sohl-Dickstein）→ 2019 NCSN/score matching（Yang Song）→ 2020 <b>DDPM</b>（Ho et al.，扩散真正可用）→ 2020–21  score SDE / DDIM → 2021 GLIDE + CFG（分类器自由引导）→ 2022 <b>LDM / Stable Diffusion</b>（潜空间扩散，关键效率突破）。这几篇是视频生成的直接地基。</p>
+    </div>
+
+    <div class="card">
+      <h3>论文 / 技术报告时间线与关键贡献</h3>
+      <div class="tl">
+        <div class="tl-item"><div class="tl-date">2016 – 2018</div>
+          <div class="tl-title">VGAN / TGAN / MoCoGAN <span class="cn">— GAN 时代</span></div>
+          <div class="tl-desc">早期用 GAN 做视频生成，MoCoGAN 提出「运动-内容解耦」。只需了解任务设定与难点（时序一致性），不必深读。</div></div>
+        <div class="tl-item"><div class="tl-date">2022.04</div>
+          <div class="tl-title">Video Diffusion Models <span class="cn">— 扩散进入视频 <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">Ho et al. 提出首个 3D U-Net 视频扩散模型，把图像扩散扩展到时间维，确立「时空联合去噪」的基本框架。</div></div>
+        <div class="tl-item"><div class="tl-date">2022.05</div>
+          <div class="tl-title">CogVideo <span class="cn">— 自回归路线</span></div>
+          <div class="tl-desc">清华，用自回归 Transformer 做 T2V（9B）。与扩散并列为早期两大范式之一。</div></div>
+        <div class="tl-item"><div class="tl-date">2022.09 – 10</div>
+          <div class="tl-title">Make-A-Video / Imagen Video / Phenaki <span class="cn">— 级联与变长</span></div>
+          <div class="tl-desc">Make-A-Video 用 T2I 先验 + 时序层，无需文本-视频配对数据；Imagen Video 用级联像素空间扩散追求高保真；Phenaki 用 C-ViViT 实现变长视频。设定了此后两年的质量与长度预期。</div></div>
+        <div class="tl-item"><div class="tl-date">2022.12</div>
+          <div class="tl-title">DiT <span class="cn">— Diffusion Transformer <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">Peebles & Xie 用 Transformer 替换 U-Net 作为扩散骨干，发现「模型越大、生成越好」的干净 scaling 行为。Sora 技术报告明确以其为灵感——<b>这是理解所有现代视频模型的必读论文</b>。</div></div>
+        <div class="tl-item"><div class="tl-date">2023.04 / 2023.11</div>
+          <div class="tl-title">Latent Video Diffusion / Stable Video Diffusion <span class="cn">— 潜空间与开源</span></div>
+          <div class="tl-desc">Blattmann et al. 把视频扩散搬进 3D VAE 潜空间（大幅提效），并催生开源的 SVD；AnimateDiff（2023.07）用即插即用运动模块让个性化图像模型「动起来」。</div></div>
+        <div class="tl-item"><div class="tl-date">2024.02</div>
+          <div class="tl-title">Sora <span class="cn">— 时空 patch 与规模化（技术报告）<span class="badge b-key">核心</span><span class="badge b-tr">技术报告</span></span></div>
+          <div class="tl-desc">OpenAI 用 DiT 骨干 + 视频压缩网络 + <b>spacetime patches</b>（把任意分辨率/时长的视频统一为时空 patch 序列），产生可长达一分钟的高保真视频，并以「世界模拟器」框架叙述。引爆全球 DiT 视频浪潮。</div></div>
+        <div class="tl-item"><div class="tl-date">2024.06 – 09</div>
+          <div class="tl-title">Kling / Luma / Runway Gen-3 / Movie Gen <span class="cn">— 商用化</span></div>
+          <div class="tl-desc">Sora 之后数月内商用 DiT 视频模型集中涌现；Meta 的 Movie Gen（30B）引入视频 + 音频联合生成，把「原生音频」带上台面。</div></div>
+        <div class="tl-item"><div class="tl-date">2024.08</div>
+          <div class="tl-title">CogVideoX & Open-Sora <span class="cn">— 开源复现 <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">智谱 CogVideoX 开源 2B/5B DiT 视频模型（3D VAE + rectified flow），Open-Sora 提供从数据处理到训练的完整复现流程。让你能在学术/消费级条件下复现「后 Sora 范式」。</div></div>
+        <div class="tl-item"><div class="tl-date">2024.11 – 12</div>
+          <div class="tl-title">HunyuanVideo / LTX-Video / Mochi-1 <span class="cn">— 开源逼近闭源</span></div>
+          <div class="tl-desc">腾讯 HunyuanVideo（13B，MM-DiT 架构，完整训练配方公开）、Lightricks LTX-Video（2B，单卡快速生成）、Genmo Mochi-1（10B）把开源质量推到接近商用水平。</div></div>
+        <div class="tl-item"><div class="tl-date">2025.02 – 07</div>
+          <div class="tl-title">Wan 2.1 / Wan 2.2 <span class="cn">— 开源前沿 + MoE <span class="badge b-key">核心</span></span></div>
+          <div class="tl-desc">阿里通义万相，开源 DiT 视频模型，支持中英双语文字生成（与你 OCR 背景呼应）；2.2 引入 A14B MoE。技术报告质量高，是当下最适合动手的开源 SOTA 之一。</div></div>
+        <div class="tl-item"><div class="tl-date">2025 起</div>
+          <div class="tl-title">蒸馏 / 少步生成 / 音视频联合 <span class="cn">— 效率与新 frontier</span></div>
+          <div class="tl-desc">CausVid、LTX-Video 等把采样压到 1–4 步甚至流式自回归，蒸馏成为标准阶段；Veo 3、Sora 2 引入原生音频；VBench / VBench++ 把评测转向物理合理性与多维度对齐。世界模型（Genie 3）与视频生成开始融合。</div></div>
+      </div>
+    </div>
+    <div class="note">🔑 <b>关键概念清单（面试/读论文必备）：</b>3D VAE、latent diffusion、U-Net→DiT/MM-DiT、spacetime patch、flow matching / rectified flow、classifier-free guidance、视频 VAE 的时空压缩比、少步蒸馏、VBench 评测。</div>
+  </div>
+</section>
+
+<!-- ============ BOOKS ============ -->
+<section id="books">
+  <div class="wrap">
+    <div class="sec-head"><span class="dot" style="background:var(--res)"></span><h2>书籍与权威综述</h2></div>
+    <p class="sec-sub">优先「免费在线 + 持续更新」的资料，避免买更新太快的书。带 <span class="pill free">免费在线</span> 的可直接网页阅读。</p>
+    <div class="card">
+      <table>
+        <thead><tr><th style="width:30%">资料</th><th>定位与用法</th></tr></thead>
+        <tbody>
+          <tr><td><span class="t">《大语言模型》赵鑫等（人大）</span><span class="pill free">免费在线</span></td>
+            <td><span class="d">llmbook-zh.github.io — 基于 A Survey of LLMs 扩充，系统讲清 LLM 技术框架，适合作为主线教材。你的 DL 基础正好匹配其定位。</span></td></tr>
+          <tr><td><span class="t">《大规模语言模型：从理论到实践》张奇等（复旦）</span><span class="pill free">免费在线</span></td>
+            <td><span class="d">intro-llm.github.io — 与上书二选一或互补，偏工程实现细节，预训练/微调/RLHF 讲得很实。</span></td></tr>
+          <tr><td><span class="t">《从零构建大模型》Build a LLM from Scratch — Raschka</span></td>
+            <td><span class="d">配套 LLMs-from-scratch 仓库。从分词、注意力到预训练、微调逐步手搓，是「理解模型内部机制」的最佳动手书。</span></td></tr>
+          <tr><td><span class="t">A Survey of Large Language Models (Zhao et al.)</span></td>
+            <td><span class="d">arXiv 持续更新（已至 v14，95 页、千余引用）。快速建立全景地图，按需跳读相关章节。</span></td></tr>
+          <tr><td><span class="t">A Survey on Multimodal Large Language Models (Yin et al.)</span></td>
+            <td><span class="d">VLM 领域权威综述，覆盖架构分类、评测、幻觉、扩展方向，读它建立多模态地图。</span></td></tr>
+          <tr><td><span class="t">《Transformer 自然语言处理实战》Hugging Face</span></td>
+            <td><span class="d">偏实践，用 Transformers 库做分类/NER/生成/问答等。巩固你的 NLP 底子并熟悉生态。</span></td></tr>
+          <tr><td><span class="t">《动手学深度学习》李沐</span><span class="pill free">免费在线</span></td>
+            <td><span class="d">zh.d2l.ai — 若某块概念（如注意力、优化）想回炉，配 B 站视频查漏，无需通读。</span></td></tr>
+          <tr><td><span class="t">《AIGC原理与实践》吴茂贵</span></td>
+            <td><span class="d">一册覆盖 LLM / 扩散 / 多模态，适合作为三类模型的「中文快速索引」，深度不够但全景好。</span></td></tr>
+          <tr><td><span class="t">《Deep Learning》花书 / 《大模型技术30讲》Raschka</span></td>
+            <td><span class="d">前者当理论字典查；后者用问答形式快速补齐 Transformer 为何成功、如何评测生成模型等散点认知。</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ REPOS ============ -->
+<section id="repos">
+  <div class="wrap">
+    <div class="sec-head"><span class="dot" style="background:var(--brand)"></span><h2>GitHub 仓库（按用途）</h2></div>
+    <p class="sec-sub">按「教学复现 → 微调框架 → 前沿模型」三类组织。链接为仓库名，可在 GitHub 直接搜索。</p>
+    <div class="grid2">
+      <div class="card">
+        <h3>🧠 LLM</h3>
+        <table>
+          <tbody>
+            <tr><td><span class="t">rasbt/LLMs-from-scratch</span><span class="d">从零构建 GPT，配套《从零构建大模型》，首选动手项目</span></td></tr>
+            <tr><td><span class="t">karpathy/nanoGPT · minbpe · ng-video-lecture</span><span class="d">教学级极简实现，理解 attention 与训练循环的最佳短代码</span></td></tr>
+            <tr><td><span class="t">hiyouga/LLaMA-Factory</span><span class="d">100+ LLM/VLM 统一微调（ACL 2024），SFT/LoRA/DPO/PPO 一站式</span></td></tr>
+            <tr><td><span class="t">deepseek-ai/DeepSeek-R1 · huggingface/open-r1</span><span class="d">推理模型论文与开源复现，研究 GRPO/RLVR</span></td></tr>
+            <tr><td><span class="t">datawhalechina/happy-llm · llm-universe</span><span class="d">中文系统教程，配套科普与实战</span></td></tr>
+            <tr><td><span class="t">huggingface/transformers</span><span class="d">一切模型的基石库，读源码理解实现细节</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>👁️ VLM</h3>
+        <table>
+          <tbody>
+            <tr><td><span class="t">haotian-liu/LLaVA</span><span class="d">视觉指令微调开山实现，含 LLaVA-1.5 数据与脚本</span></td></tr>
+            <tr><td><span class="t">QwenLM/Qwen2-VL · Qwen2.5-VL</span><span class="d">动态分辨率 SOTA 开源 VLM，含技术报告</span></td></tr>
+            <tr><td><span class="t">OpenGVLab/InternVL</span><span class="d">大视觉编码器 + 高分辨率 tiling 路线代表</span></td></tr>
+            <tr><td><span class="t">openai/CLIP</span><span class="d">对比学习原始实现，理解视觉编码器</span></td></tr>
+            <tr><td><span class="t">LLaMA-Factory（多模态部分）</span><span class="d">一键对 Qwen-VL / LLaVA 做 LoRA 微调</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>🎞️ 文生视频</h3>
+        <table>
+          <tbody>
+            <tr><td><span class="t">Wan-Video/Wan2.1</span><span class="d">阿里开源 DiT 视频 SOTA，技术报告详尽，首选动手</span></td></tr>
+            <tr><td><span class="t">Tencent-Hunyuan/HunyuanVideo</span><span class="d">13B 开源 DiT，MM-DiT + 完整训练配方</span></td></tr>
+            <tr><td><span class="t">THUDM/CogVideo (CogVideoX)</span><span class="d">智谱开源 DiT 视频，含 3D VAE / rectified flow</span></td></tr>
+            <tr><td><span class="t">hpcaitech/Open-Sora</span><span class="d">Sora 社区复现，全流程训练代码与技术报告</span></td></tr>
+            <tr><td><span class="t">Lightricks/LTX-Video</span><span class="d">2B 轻量快速，消费级显卡可跑，适合入门推理</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>📑 论文清单 / 导航</h3>
+        <table>
+          <tbody>
+            <tr><td><span class="t">GitHub 上的 awesome-llm / awesome-vlm / awesome-video-generation 系列</span><span class="d">按方向订阅，跟踪最新论文与代码</span></td></tr>
+            <tr><td><span class="t">Papers with Code / Hugging Face Papers</span><span class="d">查 SOTA 榜单与配套实现，验证论文贡献</span></td></tr>
+            <tr><td><span class="t">chengjianglong 的 Year-by-Year Milestones 类仓库</span><span class="d">按年度梳理生成模型/视频/3D 里程碑，适合快速建立时间感</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ COURSES ============ -->
+<section id="courses">
+  <div class="wrap">
+    <div class="sec-head"><span class="dot" style="background:var(--vlm)"></span><h2>B 站可找到的视频课程</h2></div>
+    <p class="sec-sub">你已有基础，以下按「按需看」而非「从头刷」使用。B 站搜关键词即可找到，部分为搬运/合集。</p>
+    <div class="card">
+      <table>
+        <thead><tr><th style="width:26%">课程 / UP</th><th>适合看什么</th></tr></thead>
+        <tbody>
+          <tr><td><span class="t">李宏毅 · 机器学习 / 生成式 AI（2025）</span><span class="pill">强推</span></td>
+            <td><span class="d">搜索词「李宏毅 机器学习」「李宏毅 生成式AI」。其 2025 生成式 AI 课覆盖 LLM 可解释性、评测、安全、Speculative Decoding，以及「影像生成 AI（Sora 原理）」和 VAE/GAN/Flow/Diffusion 四大生成方法串讲——与你的三个方向高度重合，讲解直观。</span></td></tr>
+          <tr><td><span class="t">李沐 · 论文精读 + 动手学深度学习</span><span class="pill">强推</span></td>
+            <td><span class="d">B 站 UID 1567748478。重点看 <b>Transformer 论文逐段精读</b>、GPT/BERT/LLaMA 等论文精读系列，学会「怎么读论文」，比泛读课程更高效。</span></td></tr>
+          <tr><td><span class="t">清华 NLP · 刘知远团队大模型公开课</span></td>
+            <td><span class="d">BV1UG411p7zv。中文、体系化的大模型原理课，适合建立 LLM 系统认知。</span></td></tr>
+          <tr><td><span class="t">Andrej Karpathy · Neural Networks: Zero to Hero</span></td>
+            <td><span class="d">B 站有搬运/中文字幕。从反向传播到从零手写 GPT，工程直觉天花板，配合 nanoGPT 仓库食用。</span></td></tr>
+          <tr><td><span class="t">3Blue1Brown · 神经网络 / 注意力 / 线性代数本质</span></td>
+            <td><span class="d">直觉补充。Transformer 前回炉「线性代数的本质」中向量/点积/矩阵乘法，理解 attention 的数学直观。</span></td></tr>
+          <tr><td><span class="t">吴恩达 · 机器学习 / 深度学习 / ChatGPT Prompt 工程</span></td>
+            <td><span class="d">基础查漏即可（你有基础）。Prompt 工程那门短课可快速过。</span></td></tr>
+          <tr><td><span class="t">AIGC 白板手推 · 多模态经典论文集</span></td>
+            <td><span class="d">B 站空间 3546734059850403。白板手推 VAE/Diffusion/GAN/Flow 数学；多模态论文集精讲 CLIP/ViLT/ALBEF/VLMO/BLIP/CoCa——正好覆盖 VLM 前段。</span></td></tr>
+          <tr><td><span class="t">斯坦福 CS224n / CS231n / CS236</span></td>
+            <td><span class="d">B 站有搬运。CS224n 深 NLP/LLM，CS231n 补 CV，CS236 讲生成模型（扩散/VAE）——按需挑章节。</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BLOGS ============ -->
+<section id="blogs">
+  <div class="wrap">
+    <div class="sec-head"><span class="dot" style="background:var(--res)"></span><h2>值得长期追的专家博客</h2></div>
+    <p class="sec-sub">读博客是把「论文细节」沉淀成「领域直觉」的最佳方式。优先前四个，与你关注的模型本身最相关。</p>
+    <div class="grid2">
+      <div class="card">
+        <h3>原理 / 模型（优先）</h3>
+        <ul class="clean">
+          <li><b>Lilian Weng — Lil'Log</b> <span class="pill">必读</span><br><span class="d">lilianweng.github.io。综述级长文：RLHF、Agent、Diffusion Models、Scaling、失控风险，每篇顶十篇论文。</span></li>
+          <li><b>Sebastian Raschka — Ahead of AI</b> <span class="pill">必读</span><br><span class="d">sebastianraschka.com。LLM 架构横向对比、推理模型、开源权重解读、From Scratch 配套笔记，紧贴模型实现。</span></li>
+          <li><b>苏剑林 — 科学空间</b> <span class="pill">中文必读</span><br><span class="d">spaces.ac.cn（kexue.fm）。中文技术博客顶峰，Attention、位置编码（RoPE 作者之一所在圈）、数学推导讲得极透。</span></li>
+          <li><b>Sander Dieleman</b><br><span class="d">sander.ai。生成模型与扩散的深水区，每篇如微型专著，适合文生视频阶段精读。</span></li>
+          <li><b>Jay Alammar — Illustrated</b><br><span class="d">jalammar.github.io。图解 Transformer/BERT/Attention，直觉入门首选。</span></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>前沿 / 工程 / 中文资讯</h3>
+        <ul class="clean">
+          <li><b>Andrej Karpathy</b><br><span class="d">karpathy.github.io。软件 2.0、从零训练神经网络、LLM 心理学，直觉构建大师。</span></li>
+          <li><b>Nathan Lambert — Interconnects</b><br><span class="d">聚焦开源模型、RLHF、后训练前沿，行业嗅觉敏锐。</span></li>
+          <li><b>Chris Olah / Distill.pub</b><br><span class="d">colah.github.io、distill.pub。可解释性与交互式解释经典（Distill 停更但存量文章仍值得读）。</span></li>
+          <li><b>Hugging Face Blog / 各实验室官方博客</b><br><span class="d">OpenAI、Google DeepMind、Meta AI、Anthropic、Qwen 官方博客——一手技术报告与解读。</span></li>
+          <li><b>中文：张俊林（知乎）、机器之心、量子位</b><br><span class="d">张俊林的大模型综述系列有深度；后两者用于日常追踪前沿动态。</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    学习计划聚焦模型本身 · 论文时间点以 arXiv 首发 / 技术报告发布为准，个别为 approximate · 建议每完成一个阶段更新一次自己的「论文 → 贡献 → 疑问」笔记
+  </div>
+</footer>
+
+</body>
+</html>
