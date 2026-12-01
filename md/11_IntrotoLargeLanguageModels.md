@@ -1,0 +1,3 @@
++ 详见: [Context Engineering，一篇就够了。 - LastWhisper的文章 - 知乎](https://zhuanlan.zhihu.com/p/1938967453951571269)
++ [Andrej Karpathy《大语言模型介绍|[1hr Talk] Intro to Large Language Models》中英字幕](https://www.bilibili.com/video/BV1AU421o7ob/?spm_id_from=333.337.search-card.all.click&vd_source=1019ffdc843339404e9df6ae52ff9e77)
++ 这里提到了`LLM vs OS`的类比： [Illustrated LLM OS: An Implementational Perspective](https://huggingface.co/blog/shivance/illustrated-llm-os)
