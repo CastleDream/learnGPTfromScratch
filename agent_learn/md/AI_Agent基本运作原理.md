@@ -10,6 +10,9 @@
   - [8. Skills示例(面向Claude Code)](#8-skills示例面向claude-code)
   - [9. ClawHub(OpenClaw的Skill商店)](#9-clawhubopenclaw的skill商店)
   - [10. WorkBuddy的SKill商店](#10-workbuddy的skill商店)
+  - [11. OpenClaw上下文窗口和记忆机制](#11-openclaw上下文窗口和记忆机制)
+  - [12. OpenClaw vs WorkBuddy CLI vs  Gemini CLI](#12-openclaw-vs-workbuddy-cli-vs--gemini-cli)
+  - [13. OpenClaw特殊的地方-心跳机制，HEARTBEAT.md 日常例行事务](#13-openclaw特殊的地方-心跳机制heartbeatmd-日常例行事务)
 - [2.](#2)
 - [X. Trick](#x-trick)
 
@@ -409,6 +412,95 @@ Claude Code也为load自定义的skill提供了很丰富的文档说明：[skill
 <img src="img/20261201153859.png" width="60%">
 
 所以很明显，**这种`Skill`类的项目里，大量用了LLM生成**
+
+
+## 11. OpenClaw上下文窗口和记忆机制
+
+<img src="img/20261201154829.png" width="60%">
+
+**清空记忆，新建会话**
+
+OpenClaw是一个24小时运行的个人助手，只需要在`WhatsAPP`上发消息就可以控制~
+
+但是上下文窗口长度是有限的，因此需要用一些方法来控制窗口上下文长度
+
+这里`OpenClaw`用了最简单粗暴的方式，直接`New Session`， 不管旧的内容了，直接清空，开启新的上下文窗口~
+
+---
+
+**记忆机制**
+
+<img src="img/20261201160924.png" width="60%">
+
+什么时候写入记忆，写入记忆的内容，都是由LLM决定的~ 
+
+所以下面说的，当你想让OpenClaw记住一些东西的时候，告诉他`记得我更喜欢用TypeScript`这种指令，也不一定可以让大模型发送给OpenClaw写入记忆的指令
+
+
+<img src="img/20261201163325.png" width="60%">
+
+<img src="img/20261201164713.png" width="60%">
+
+
++ 老师这里用的这部分`md`内容，在当前的`OpenClaw`版本里没有找到，这东西更新太快了~
++ 可以看看知乎这个回答: [Openclaw怎么没有人讨论了呀？ - 子午安的回答 - 知乎](https://www.zhihu.com/question/2018112405536818378/answer/2084590314350813896)
++ `OpenClaw`的记忆部分的机制就是就是`RAG`, 从chunk里根据相似度返回Top-k的内容，再送到LLM里，继续对话
+  + 一般`今天和昨天的记忆内容`(这里不准确，有可能是历史会话在context window的范围内)会直接放在`System prompt`里面
+  + 再更早之前的会话/记忆，因为放不下，所以需要去`memory`里进行RAG，所以可能会很不准确~
+
+---
+
+为了防止遗忘一些重要信息，一般`OpenClaw`会有长期记忆和短期记忆的文件: [docs/concepts/memory.md](https://github.com/openclaw/openclaw/blob/main/docs/concepts/memory.md#how-it-works)
+
+Your agent has four memory-related files:
+
+- **`USER.md`** (optional) — stable preferences, communication style,
+  relationships, and active-project context written as directives. Loaded at
+  the start of a session with a separate small budget.
+- **`MEMORY.md`** — long-term memory. Durable non-profile facts and decisions.
+  Loaded at the start of a session.
+- **`memory/YYYY-MM-DD.md`** (or `memory/YYYY-MM-DD-<slug>.md`) — daily notes.
+  Running context and observations. Today's and yesterday's dated notes load
+  automatically on a bare `/new` or `/reset`; slugged variants, such as those
+  written by the bundled session-memory hook, are picked up alongside the
+  date-only file.
+- **`DREAMS.md`** (optional) — Dream Diary and dreaming sweep summaries for
+  human review, including grounded historical backfill entries.
+
+>[!TIP]
+> If you want your agent to remember something, just ask it: "Remember that I
+prefer TypeScript." It writes the note to the appropriate file.
+
+
+<img src="img/20261201165033.png" width="60%">
+
+注意，如果接的是比较烂的模型，则你说`要记住我喜欢XX`，可能这个模型就不会调用工具，而是直接发挥文字补全的能力，回复`没问题，一定牢牢记住`
+
+但是实际上，并没有写入`memory.md`
+
+## 12. OpenClaw vs WorkBuddy CLI vs  Gemini CLI
+注意： `WorkBuddy`就是套壳的`WorkBuddy CLI`,
+
+这三者都属于“基于大语言模型（LLM）的本地/命令行 AI 智能体（AI Agents）
+
+| 维度 | OpenClaw | Gemini CLI | WorkBuddy CLI |
+| :--- | :--- | :--- | :--- |
+| **核心本质** | 个人生活/消息 AI 助手 | 终端 AI 编程智能体 | 本地代码开发与自动化 CLI 智能体 |
+| **主要交互界面** | 聊天应用 (WhatsApp, Slack, Discord 等) | 开发者终端 (Terminal / Cloud Shell) | 开发者终端，或作为 MCP 服务端被调度 |
+| **核心应用场景** | 查邮件、日历管理、发消息、简单脚本执行 | 代码辅助、Google Cloud 集成开发工作流 | 代码重构、调试部署、技能编排、作为子代理执行任务 |
+| **模型生态** | 开放，支持接入多种 LLM 提供商 | 深度绑定 Google Gemini 模型 | 灵活，支持多种模型（含 Claude），强调本地可控性 |
+
+**本质不完全相同。** 
+它们共享“本地运行、具备工具调用（Tool Use）能力、基于 LLM 驱动”的技术底座，但**分化为两个不同的赛道**：
+1. **OpenClaw** 走的是 **“个人生活与消息中枢”** 路线，本质是一个聊天机器人（Chatbot）的本地高级进化版。
+2. **Gemini CLI** 和 **WorkBuddy CLI** 走的是 **“开发者编码与工程化工作流”** 路线，本质是编程智能体（Coding Agent）。在这两者中，Gemini CLI 更偏向官方生态的原生体验，而 WorkBuddy CLI 更偏向灵活编排、多模型支持以及作为底层执行引擎（如 MCP 子代理）的扩展性。 
+
+可以重点关注 **WorkBuddy CLI** 的“技能编排”架构和 **OpenClaw** 的“跨聊天应用路由”机制，这两者在当前 AI Agent 的工程化落地中具有很高的参考价值。
+
+
+## 13. OpenClaw特殊的地方-心跳机制，HEARTBEAT.md 日常例行事务
+
+<img src="img/20261201165508.png" width="60%">
 
 # 2. 
 
