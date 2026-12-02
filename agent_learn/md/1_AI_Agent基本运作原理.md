@@ -13,7 +13,9 @@
   - [11. OpenClaw上下文窗口和记忆机制](#11-openclaw上下文窗口和记忆机制)
   - [12. OpenClaw vs WorkBuddy CLI vs  Gemini CLI](#12-openclaw-vs-workbuddy-cli-vs--gemini-cli)
   - [13. OpenClaw特殊的地方-心跳机制，HEARTBEAT.md 日常例行事务](#13-openclaw特殊的地方-心跳机制heartbeatmd-日常例行事务)
-- [2.](#2)
+  - [14. Cron Job任务排程系统](#14-cron-job任务排程系统)
+  - [15. 上下文压缩(Context Compression)和会话剪枝(Session Pruning)](#15-上下文压缩context-compression和会话剪枝session-pruning)
+  - [16. 时刻注意信息时效性](#16-时刻注意信息时效性)
 - [X. Trick](#x-trick)
 
 
@@ -502,10 +504,132 @@ prefer TypeScript." It writes the note to the appropriate file.
 
 <img src="img/20261201165508.png" width="60%">
 
-# 2. 
+所以`OpenClaw`的定位就是日常办公管理助手，
++ 简单来说，常规的Agent就是用户发送指令，LLM执行，任务结束后就不会有对话了
++ 但是`OpenClaw`引入的一个新东西就是类似有个`ToDoList`/日常待办事务
+  + 当前任务结束后，会隔一段时间从`ToDoList`中找一些待办的事情，问你要不要做~
+  + 会主动发起任务
 
 
+直接去`OpenClaw`的github页面搜索一下`HEARTBEAT.md`,可以看到，很多地方都有这个文件：
++ https://github.com/openclaw/openclaw/blob/main/docs/gateway/heartbeat.md
++ https://github.com/openclaw/openclaw/blob/main/docs/reference/templates/HEARTBEAT.md
++ https://github.com/openclaw/openclaw/blob/main/src/templates/fixtures/workspace/HEARTBEAT.md
++ https://github.com/openclaw/openclaw/blob/main/src/templates/fixtures/workspace-agent/workspace/HEARTBEAT.md
 
+retired，这个心跳机制已经停用了~
++ `HEARTBEAT.md` 和 `agents.defaults.heartbeat` 心跳机制已被**普通自动化任务（automation/cron jobs）** 取代
+  + 不再有独立的心跳运行器，每个原心跳监视器变成一个可编辑的 `agentTurn` job，原 `HEARTBEAT.md` 内容迁移为该 job 的 **scratch**（存于共享 state 数据库）。
+  + [docs/automation/cron-jobs.md](https://github.com/openclaw/openclaw/blob/main/docs/automation/cron-jobs.md)
+    + `自动化：针对网关调度器的定时任务、Webhook 和 Gmail PubSub 触发器`
+    + 替代品本身的完整参考（job 配置、delivery、history）。
+  + [docs/automation/cron-jobs/schedules.md](https://github.com/openclaw/openclaw/blob/main/docs/automation/cron-jobs/schedules.md)
+    + "Monitoring policies" 一节：`activeHours`、`idleOnly`、`payload.skipIfScratchEmpty` 这些保留原心跳行为的 `per-job` 策略。
+
+
+## 14. Cron Job任务排程系统
+
+搭配`HEARTBEAT.md`心跳机制一起使用的系统—— Cron Job任务排程系统
+
+cron 定时任务（`cron job`）是按预先设定的时间或周期，自动执行命令、脚本或程序的任务。
+
+<img src="img/20261202095518.png" width="60%">
+
+`OpenClaw`里有很多跟排程相关的工具，比如：想设定`中午12点做一个影片`，那么其实就是多一次心跳
+
+但是这个心跳和以前的不同，不是从`HEARTBEAT.md`读取的，而是把`Cron Job`里设定的这段文字丢给语言模型
+
+<img src="img/20261202095807.png" width="60%">
+
+<img src="img/20261202101032.png" width="60%">
+
+`Cron Job`有个好处，对于需要等待的事务，可以定时执行来获取等待结果。
++ 只是不管是多好的模型，都不一定会记得把去设置这个定时闹钟
++ 解决方案就是：直接在`Memory.md`中加入`如果网页中出现 生成中， 下载中，这种字眼，就设定一个3分钟后的Cron Job，3分钟后再来检查`
++ 这样就可以用`OpenClaw`去操控`NotebookLM`, 即`AI`操作另一个`AI`来做更多自动化的事情~
+
+## 15. 上下文压缩(Context Compression)和会话剪枝(Session Pruning)
+
+<img src="img/20261202103330.png" width="60%">
+
++ 当整体的`Context Windows`超过一定的长度时，就会启动`compaction`机制
++ 这个机制做的事情就是：
+  + 把旧的对话丢给语言模型，让其生成摘要
+  + 然后把历史记录直接替换成摘要，缩短历史记录所占的`Context Window`的上下文
+
+<img src="img/20261202103424.png" width="100%">
+
++ 这个压缩是可以不断进行的，压完之后几天发现上下文长度又变长了，就继续压缩~
+
+<img src="img/20261202104028.png" width="60%">
+
++ 除了`compaction`机制外，还有其他一些`context engineering`机制
++ 比如：
+  + `Soft Trim`(软裁剪): 对于LLM返回的`tool_call`类的调用，一般都是很长一段文字，可以把`tool call`的output删除中间部分，只保留头和尾
+  + `Hard Clear`(硬清除)：直接把`Tool Output`的全部内容都删除
++ 详见：
+  + [docs/gateway/config-agents/heartbeat-compaction-and-streaming.md](https://github.com/openclaw/openclaw/blob/main/docs/gateway/config-agents/heartbeat-compaction-and-streaming.md)
+  + [docs/concepts/session-pruning.md](https://github.com/openclaw/openclaw/blob/main/docs/concepts/session-pruning.md)
+  + [docs/concepts/compaction.md](https://github.com/openclaw/openclaw/blob/main/docs/concepts/compaction.md)
+  + [docs/concepts/context.md](https://github.com/openclaw/openclaw/blob/main/docs/concepts/context.md), 这个文档里有个很恐怖的例子：
+    ```bash
+
+    ```
+
+**Session Pruning（会话剪枝）** 是一项专门用于优化 LLM 上下文窗口和提示词缓存（Prompt Caching）效率的核心机制。它的核心目标是：**在不重写正常对话文本的前提下，修剪掉历史积累的陈旧工具调用结果（如执行输出、文件读取、搜索结果等），从而减少上下文膨胀（Context Bloat）并降低 Token 成本。**
++ 执行任何剪枝操作前, OpenClaw 会严格遵循以下安全规则，确保核心上下文不丢失：
+  1. **仅针对工具结果**：只有 `toolResult` 类型的消息会被修剪，正常的用户/助手对话文本完全不受影响。
+  2. **尾部保护（Tail Protection）**：最近的 3 个 Assistant 轮次及其关联的工具结果**永远不会**被剪枝，以保证当前对话的直接上下文完整。
+  3. **头部保护（Head Protection）**：会话中第一条用户消息之前的所有内容（通常是读取 `SOUL.md`、`USER.md` 等系统引导文件的输出）**永远不会**被剪枝。
+  4. **触发门控（TTL & Ratio Gate）**：客户端剪枝受 Cache-TTL（缓存生存时间，默认 5 分钟或 1 小时）控制。只有当 TTL 过期，**且**当前上下文使用量超过模型上下文窗口的约 **30%** 时，才会触发剪枝流程。
++ 两阶段剪枝机制详解 (Two-Stage Pruning)
+
+    || Soft Trim（软修剪）|Hard Clear（硬清除）|
+    |---|---|---|
+    |触发条件|上下文使用量超过软阈值（约 30%）|在执行完 Soft Trim 后，如果上下文使用量**仍然高于硬阈值（约 50%）**，且剩余可修剪的工具内容总量仍超过 50,000 个字符|
+    |作用对象|长度超过 4,000 个字符的“超大”工具结果|——|
+    |执行机制|采用“保留头尾，截断中间”的策略。具体而言，它会保留工具输出结果的**前 1,500 个字符**和**后 1,500 个字符**，并将中间部分替换为省略号 `...` 及一段说明性注释（如 `[Tool result trimmed: kept first 1500 chars and last 1500 chars of X chars.]`）|是一种激进的降级手段。它会直接将符合条件的陈旧工具结果的**全部内容**替换为一个占位符字符串（默认值为 `[Old tool result content cleared]`，可通过 `agents.defaults.contextPruning.hardClear.placeholder` 自定义）|
+    |设计意图|工具调用的输出往往头部包含环境/命令信息，尾部包含最终执行状态或摘要。Soft Trim 能在大幅减少 Token 数量的同时，最大程度保留对 LLM 推理有价值的边界信息|当上下文极度拥挤时，彻底放弃陈旧工具结果的细节，以释放大量 Token 空间，防止触发更昂贵的全局 Compaction（会话压缩）或导致上下文窗口溢出（OOM）|
++ OpenClaw 会根据所使用的 LLM 提供商和认证方式，智能选择剪枝的执行位置——**服务端与客户端的双路径策略 (Two Execution Paths)**：
+  1. **服务端清除（Server-side Clearing）**：
+     + 适用场景：直接使用 Anthropic API Key 且调用默认端点（`api.anthropic.com`）。
+     + 机制：OpenClaw 不会在本地进行 Soft/Hard 修剪，而是通过添加特定的 Beta Header（如 `context-management-2025-06-27`）和 Edit 指令，将剪枝工作**委托给 Anthropic 服务端**。
+     + 策略：服务端会保留最近的 3 次工具使用及其结果，清除更早的结果，同时保留工具调用的输入参数（`clear_tool_inputs: false`）。清除操作会使得被清除部分之后的 Prompt Cache 失效，因此系统设定了最小清除 Token 数（如 12,500 tokens），以避免因清除过少内容而导致缓存重建成本过高。
+  2. **客户端剪枝（Client-side Pruning）**：
+    + 适用场景：Amazon Bedrock、Google Vertex、各类代理（Proxies）或其他支持 Cache-TTL 的路由。
+    + 机制：在本地网关（Gateway）执行上述的 Soft Trim 和 Hard Clear 逻辑。
+    + 状态持久化：客户端剪枝**不会修改磁盘上的原始会话历史记录**（如 `*.jsonl` 文件）。它通过生成“会话投影（Session Projections）”并在内存或隐藏的事务标记（Transcript Marker）中记录变更。这意味着即使网关重启，剪枝后的投影状态也能被准确恢复，而原始完整历史依然可供审计。
+
+----
+
+**Pruning vs Compaction**
+
+在 OpenClaw 的上下文管理体系中，`Pruning` 和 `Compaction` 是互补的：
+| 特性 | Session Pruning (剪枝) | Compaction (压缩) |
+| :--- | :--- | :--- |
+| **操作对象** | 仅限 `toolResult`（工具结果） | 整个对话历史（包含用户/助手文本） |
+| **操作方式** | 截断（Soft Trim）或替换为占位符（Hard Clear） | 调用 LLM 对历史进行摘要总结（Summarization） |
+| **历史保留** | 原始完整历史保留在磁盘，仅内存/请求上下文被投影修剪 | 摘要会持久化到事务记录中，替代原始详细对话 |
+| **性能开销** | 极低（本地字符串操作或轻量级服务端 API） | 较高（需要额外调用 LLM 生成摘要） |
+| **缓存友好度**| **极高**（保持对话前缀稳定，最大化 Prompt Cache 命中率） | 中等（生成新摘要会改变上下文前缀，可能导致缓存失效） |
+
+
+>[!NOTE]
+>OpenClaw 的这套机制提供了一个优秀的**长上下文工程（Long Context Engineering）** 实践范例：它通过 **TTL 门控 + 软/硬两级降级 + 头部/尾部安全区保护**，在“保留必要推理上下文”、“降低 Token 成本”和“维持 Prompt Cache 高命中率”三者之间取得了极佳的平衡。如果你在自己的 LLM Agent 框架中处理长工具调用链，这套两阶段修剪逻辑非常值得借鉴。
+
+## 16. 时刻注意信息时效性
+
+<img src="img/20261202130713.png" width="60%">
+
+大意就是有个人让OpenClaw去管理邮件，明确告知了：必须经过自己的同意才可以删除无关的邮件，
++ 但是在长期的运行过程中，`必须经过自己的同意才可以删除无关的邮件`这句指令被`compact`压缩了，所以OpenClaw就开始乱删邮件了~
++ 所以使用一个工具不能想当然，要时刻注意可能产生的问题~
+
+这里需要明白：
++ 当前并不会针对`System prompt`进行压缩，只会压缩对话~
++ 因此，如果把指令写在`Memory`中，就不会出现上述问题，因为`Memory.md`的内容是加载到`System prompt`中的，不会进行压缩
+
+<img src="img/20261202131513.png" width="60%">
 
 # X. Trick
 1. github的repo
