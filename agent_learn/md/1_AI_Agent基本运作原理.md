@@ -16,6 +16,7 @@
   - [14. Cron Job任务排程系统](#14-cron-job任务排程系统)
   - [15. 上下文压缩(Context Compression)和会话剪枝(Session Pruning)](#15-上下文压缩context-compression和会话剪枝session-pruning)
   - [16. 时刻注意信息时效性](#16-时刻注意信息时效性)
+  - [17.  Codex, Claude Code VS Hermes,Agent OpenClaw](#17--codex-claude-code-vs-hermesagent-openclaw)
 - [X. Trick](#x-trick)
 
 
@@ -571,10 +572,32 @@ cron 定时任务（`cron job`）是按预先设定的时间或周期，自动�
   + [docs/gateway/config-agents/heartbeat-compaction-and-streaming.md](https://github.com/openclaw/openclaw/blob/main/docs/gateway/config-agents/heartbeat-compaction-and-streaming.md)
   + [docs/concepts/session-pruning.md](https://github.com/openclaw/openclaw/blob/main/docs/concepts/session-pruning.md)
   + [docs/concepts/compaction.md](https://github.com/openclaw/openclaw/blob/main/docs/concepts/compaction.md)
-  + [docs/concepts/context.md](https://github.com/openclaw/openclaw/blob/main/docs/concepts/context.md), 这个文档里有个很恐怖的例子：
-    ```bash
++ [docs/concepts/context.md](https://github.com/openclaw/openclaw/blob/main/docs/concepts/context.md), 这个文档里有个很恐怖的例子：
+  ```bash
+    🧠 Prompt budget · 121.6k / 980k · 12%
+    🟦🟧🟩🟨🟪⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜
 
+    🟦 Messages & other · ~88.3k
+    🟧 Workspace files · ~11.8k
+    🟩 Tool schemas · ~5.9k
+    🟨 Skills catalog · ~7.2k
+    🟪 System instructions · ~8.4k
+
+    Latest run: 97.76% cache · $0.31
+    Session total: 95.13% cache · $154.52
+
+    More: /context list · /context detail · /context map · /context json
     ```
+    + 当前构建的 Prompt 长度确实达到了 121.6k，但这里的单位是“字符数（Characters）”，而不是 Token 数。按照 LLM 领域通用的估算标准（1 Token ≈ 4 个英文字符或 1.5~2 个中文字符），121.6k 字符大约相当于 30k Tokens 左右。对于现代支持长上下文的模型（例如 Claude 3.5 Sonnet 支持 200k Tokens，即约 800k~1M 字符），**30k Tokens 属于非常正常的中等长度上下文，远未达到模型的极限**。
+    + 121.6k：当前发送给模型的 Prompt 总字符数估算值（Character estimates）。
+    + 980k：当前配置模型的上下文窗口上限（Context Window），同样以字符为单位。980k 字符大约对应 245k Tokens，这通常是某些长文本模型（如 Claude 系列）的实际可用窗口配置。
+    + 🟦 Messages & other (~88.3k)：历史对话消息及其他。这是占比最大的部分，通常包含了之前多轮对话中积累的工具调用结果（Tool Results）。这也是 Pruning 机制主要“开刀”的对象。
+    + 🟧 Workspace files (~11.8k)：Agent 读取的工作区文件内容（如你让它分析的代码文件或文档）。
+    + 🟩 Tool schemas (~5.9k)：工具的模式定义。即告诉 LLM “你可以使用哪些工具、参数是什么”。这部分是静态的，每次请求都会原样带上，占用固定预算。
+    + 🟨 Skills catalog (~7.2k)：Agent 可用的技能或插件目录描述。
+    + 🟪 System instructions (~8.4k)：系统级提示词（System Prompt），包含 Agent 的人设、核心规则、约束条件等（如前文提到的 SOUL.md 等引导文件）。
+
+---
 
 **Session Pruning（会话剪枝）** 是一项专门用于优化 LLM 上下文窗口和提示词缓存（Prompt Caching）效率的核心机制。它的核心目标是：**在不重写正常对话文本的前提下，修剪掉历史积累的陈旧工具调用结果（如执行输出、文件读取、搜索结果等），从而减少上下文膨胀（Context Bloat）并降低 Token 成本。**
 + 执行任何剪枝操作前, OpenClaw 会严格遵循以下安全规则，确保核心上下文不丢失：
@@ -630,6 +653,15 @@ cron 定时任务（`cron job`）是按预先设定的时间或周期，自动�
 + 因此，如果把指令写在`Memory`中，就不会出现上述问题，因为`Memory.md`的内容是加载到`System prompt`中的，不会进行压缩
 
 <img src="img/20261202131513.png" width="60%">
+
+## 17.  Codex, Claude Code VS Hermes,Agent OpenClaw
+
+| 维度 | Claude Code / Codex <br>*(AI 编程智能体)* | Hermes Agent <br>*(开源自主 AI Agent)* | OpenClaw <br>*(通用型个人 AI 助手/平台)* |
+| :--- | :--- | :--- | :--- |
+| **设计哲学** | **代码优先 (Code-First)**：深度绑定软件工程工作流，专注“读、写、测、改”代码。 | **记忆与进化优先 (Memory-First)**：强调跨会话的持久化记忆、经验自动沉淀和内置学习闭环 | **通用连接优先 (Connectivity-First)**：将 LLM 变为持久化的自主数字员工，通过已有通讯软件（Slack, Discord, WhatsApp等）交互 |
+| **核心特长** | 深度语义理解、批量重构、运行终端命令、CI/CD 集成| 任务委托（delegate_task）、记住特定代码风格/项目偏好、主动管理上下文防退化 | 多平台消息处理、定时任务、设备控制、跨应用工作流自动化（如同时处理邮件、日历和简单脚本） |
+| **核心优点** | 提效显著，直接嵌入开发者现有工作流，开箱即用，模型代码能力顶尖。 | **开源可自托管**；解决了传统 Agent “用完即忘” 的痛点，适合需要长期维护特定项目上下文的场景 | 极高的灵活性和生态兼容性；不局限于代码，可作为个人生活或轻量级运维的“总控中枢” |
+| **局限性** | 相对封闭（或侧重单一编程领域），对非代码类的日常任务或跨应用自动化支持较弱。 | 需要一定的配置和维护成本；对于纯高频的实时代码补全，不如专门的 IDE Copilot 流畅。 | 并非专门的 coding tool，代码编辑只是其众多能力之一，缺乏深度的代码库语义分析和重构能力 |
 
 # X. Trick
 1. github的repo
