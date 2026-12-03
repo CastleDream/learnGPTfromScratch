@@ -145,9 +145,15 @@ AI Agent 对输入的prompt进行处理，保证其有合适的长度，这就�
 
 ----
 
-除了这种不训练的方法，其实也有一些微调的方案： 2025年10月8日：[Scaling LLM Multi-turn RL with End-to-end Summarization-based Context Management](https://arxiv.org/abs/2510.06727)
+除了这种不训练的方法，其实也有一些微调的方案： 
++ 2025年10月8日：[Scaling LLM Multi-turn RL with End-to-end Summarization-based Context Management](https://arxiv.org/abs/2510.06727)
+    + [GLM-5.2是怎么处理同一任务多条轨迹的Advantage的？ - 划水的青蛙的回答 - 知乎](https://www.zhihu.com/question/2054685719147426364/answer/2054942887553636029)
 
 <img src="img/20261203162630.png" width="60%">
+
++ 这里专门训练了一个LLM，专用于对Context进行压缩的。
+  + 按照常规的方案，需要收集Context和压缩后的正确的摘要，但是很难
++ 上面那个方案 `收集压缩前正确，压缩后错误的数据`, 这个其实很难操作，实际上是没法判断对错的
 
 
 >[!NOTE]
@@ -155,6 +161,8 @@ AI Agent 对输入的prompt进行处理，保证其有合适的长度，这就�
 > + 大模型相关的，非训练基座模型的其他相对工作量较小，硬件要求低的领域
 > + 非常卷。。。
 > + 新瓶装旧酒的情况很严重~
+
+
 
 
 # 2. AI Agent 之間可以有什麼樣的互動
