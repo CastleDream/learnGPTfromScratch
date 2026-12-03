@@ -4,12 +4,19 @@
 
 ## 1. 基本链接
 链接
-+ 视频：[（B站首推）2026李宏毅智能体【AI Agent】系列课程全集，公认体验感最好的入门课程！--人工智能/机器学习/深度学习/大模型/LLM](https://www.bilibili.com/video/BV1o3wvzUEDD/?spm_id_from=333.337.search-card.all.click&vd_source=1019ffdc843339404e9df6ae52ff9e77)
++ 视频：[~~（B站首推）2026李宏毅智能体【AI Agent】系列课程全集，公认体验感最好的入门课程！--人工智能/机器学习/深度学习/大模型/LLM~~](https://www.bilibili.com/video/BV1o3wvzUEDD/?spm_id_from=333.337.search-card.all.click&vd_source=1019ffdc843339404e9df6ae52ff9e77)
+  + 这个视频不对
++ 看这个： [【4K画质精修】李宏毅 机器学习 2026 春季｜《机器学习 2026 Spring》全套课程完整版](https://www.bilibili.com/video/BV1iqVm68EwW/?spm_id_from=333.788.videopod.episodes&vd_source=1019ffdc843339404e9df6ae52ff9e77&p=4)
 + ppt/pdf/课程大纲: [ML 2026 Spring](https://speech.ee.ntu.edu.tw/~hylee/ml/2026-spring.php)
 
 
 其他资料：
 + [《从零开始构建智能体》](https://hello-agents.datawhale.cc/#/)
++ [AI代理的上下文工程：构建Manus的经验教训](https://manus.im/zh-cn/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus)
++ [anthropic-Building effective agents](https://www.anthropic.com/research/building-effective-agents)
++ Claude Code也为load自定义的skill提供了很丰富的文档说明：[skills#getting-started](https://code.claude.com/docs/en/skills#getting-started)
+  + 以及一个pdf文档: [The Complete Guide to Building Skills for Claude](https://resources.anthropic.com/hubfs/The-Complete-Guide-to-Building-Skill-for-Claude.pdf)
+  + 中文社区也有对应翻译: [知乎、The Complete Guide to Building Skills for Claude](https://zhuanlan.zhihu.com/p/2024791391767724074)
 
 
 ## 2. 学习进度记录
@@ -17,5 +24,5 @@
 |课程|时间|主要内容|
 |---|---|---|
 |以 OpenClaw 為例介紹 AI Agent 的運作原理| 2026.11.30~12.2| - 企微/workbuddy/OpenClaw等的Skill<br/>- Context Engineering上下文工程<br/>- Cron Job排班和心跳机制<br/>- DeepWiki.com和Zread.ai|
-
+|AI Agent(1/3)	Context Engineering 基本概念解說|2026.12.3~|
 
