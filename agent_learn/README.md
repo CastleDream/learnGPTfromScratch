@@ -21,6 +21,8 @@
 
 ## 2. 学习进度记录
 
+记录里使用`Caution`来标注一些疑问，思考/可能的创新/改进方向
+
 |课程|时间|主要内容|
 |---|---|---|
 |以 OpenClaw 為例介紹 AI Agent 的運作原理| 2026.11.30~12.2| - 企微/workbuddy/OpenClaw等的Skill<br/>- Context Engineering上下文工程<br/>- Cron Job排班和心跳机制<br/>- DeepWiki.com和Zread.ai|
