@@ -27,4 +27,6 @@
 |---|---|---|
 |以 OpenClaw 為例介紹 AI Agent 的運作原理| 2026.11.30~12.2| - 企微/workbuddy/OpenClaw等的Skill<br/>- Context Engineering上下文工程<br/>- Cron Job排班和心跳机制<br/>- DeepWiki.com和Zread.ai|
 |AI Agent(1/3)	Context Engineering 基本概念解說|2026.12.3~12.7| `Context Engineering`基本概念解说和各种演进变体|
+|AI Agent(2/3)	AI Agent 之間可以有什麼樣的互動| 2026.12.7~12.7| AI Agent之间的互动~娱乐性比较强|
+|AI Agent(3/3) 對於工作帶來的衝擊 - 以學術研究為例|2026.12.8~12.8|
 
