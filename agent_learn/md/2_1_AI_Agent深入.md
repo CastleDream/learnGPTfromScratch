@@ -3,15 +3,16 @@
   - [1.2 压缩——Context Engineering的形式化定义](#12-压缩context-engineering的形式化定义)
   - [1.3 压缩——Observation Masking](#13-压缩observation-masking)
   - [1.4 压缩——使用文件系统作为上下文](#14-压缩使用文件系统作为上下文)
-  - [1.5 Context Engineering的优化版形式化定义(外部记忆 + 提示词)](#15-context-engineering的优化版形式化定义外部记忆--提示词)
+  - [1.5 压缩——Context Engineering的优化版形式化定义(外部记忆 + 提示词)](#15-压缩context-engineering的优化版形式化定义外部记忆--提示词)
   - [1.6 压缩——Summary的缺陷和解决方法](#16-压缩summary的缺陷和解决方法)
   - [1.7 压缩——什么时候启动压缩](#17-压缩什么时候启动压缩)
   - [1.8 压缩——SubAgent可以被视为是自主压缩](#18-压缩subagent可以被视为是自主压缩)
   - [x. 局部总结](#x-局部总结)
-  - [1.9 过滤](#19-过滤)
-- [2. AI Agent 之間可以有什麼樣的互動](#2-ai-agent-之間可以有什麼樣的互動)
-- [3. AI Agent 對於工作帶來的衝擊 - 以學術研究為例](#3-ai-agent-對於工作帶來的衝擊---以學術研究為例)
+  - [1.9 过滤——以SWE-Bench为例](#19-过滤以swe-bench为例)
+  - [1.10 过滤——通用MCP Tool](#110-过滤通用mcp-tool)
+  - [1.11 Context Engineering加入了Agentic的形式化定义](#111-context-engineering加入了agentic的形式化定义)
 - [X.其他](#x其他)
+  - [X.1 按需加载——OpenClaw](#x1-按需加载openclaw)
 
 ----
 
@@ -110,7 +111,7 @@ AI Agent 对输入的prompt进行处理，保证其有合适的长度，这就�
   + [论文：Memory OS of AI Agent](https://zhuanlan.zhihu.com/p/1934306340475482815)
   + 也是构建记忆系统~
 
-## 1.5 Context Engineering的优化版形式化定义(外部记忆 + 提示词)
+## 1.5 压缩——Context Engineering的优化版形式化定义(外部记忆 + 提示词)
 
 <img src="img/20261203145918.png" width="80%">
 
@@ -311,13 +312,13 @@ AI Agent 对输入的prompt进行处理，保证其有合适的长度，这就�
 上面提到的都是基于`压缩`的方案，其实还有基于过滤的
 
 
-## 1.9 过滤
+## 1.9 过滤——以SWE-Bench为例
 
 >[!NOTE]
 >+ 上面讲的都是`压缩`，是一种比较被动的方案，当context过长的时候，才去进行处理。是治标不治本的方案
 >+ 那么是否可以在一开始，就让context不那么过长呢？而不是变长之后再去让它变短~
->+ **第一步，分析context的组成**
->   + 如下所示，
+
+
 
 |[The Complexity Trap: Simple Observation Masking Is as Efficient as LLM Summarization for Agent Context Management](https://arxiv.org/abs/2508.21433)| [SWE-Pruner: Self-Adaptive Context Pruning for Coding Agents](https://arxiv.org/abs/2601.16746)|
 |---|---|
@@ -325,18 +326,212 @@ AI Agent 对输入的prompt进行处理，保证其有合适的长度，这就�
 |![](img/20261204160351.png) |![](img/20261204160238.png)|
 | Environment observation tokens dominate the context window of an SE agent’s trajectory.<br/><br/>`Action`就表示LLM生成要调用tool的内容<br/>`Reasoning`指的是模型自己生成的内容<br/>`Observation`指的是来自外界的输入，比如：用户附带了一个文档<br/>这个是基于`SWE-bench`这个软件工程的基准集进行的|Token cost distribution over different tool calls for Mini-SWE-Agent on SWE-Bench Verified with Claude Sonnet 4.5. Read operations dominate token consumption at 76.1%, motivating the need for context pruning mechanisms.<br/>这个文章也是基于`SWE-Bench`做的，和左边那个论文统计的结果差不多~<br/>`Edit`表示LLM修改代码的部分<br/>`Execute`表示用于执行程序的部分<br/>`Read`表示读取外部文档的部分|
 
+**分析context的组成**： 如上表所示，可以看到，在`SWE-Bench`这个数据集上，其实占据`Context`最多的是从外部读取的文件，以及代码执行，而不是修改代码~
+
+---
 
 ![](img/20261204164924.png)
 
++ 根据：2026年1月23日，字节的[SWE-Pruner: Self-Adaptive Context Pruning for Coding Agents](https://arxiv.org/abs/2601.16746)
++ 针对上面统计的`SWE-Bench`主要占据`context`的内容是 `Observation`/`Read`, 那么就需要在把这些内容送入`prompt`之前就进行一些过滤行为
++ 左半PPT这里给的例子完全就是从这个论文出发的，所以场景是`Coding Agent`和`LLM`的交互，所以读取外部内容是通过执行一个`tool`实现的
+  + 上图上半部分是原始的执行状态，下半部分就是添加了处理改进后的状态
+  + 右半PPT是回顾之前`OpenClaw`的记忆部分是如何处理外部读取的内容的，这里专门用到了一个`memory_get`工具就是为了读取的时候有所取舍，而不是直接`read`全部读取~
++ 所以这里的**按需加载**和`OpenClaw`很接近，都是对外部文档的内容提前筛选，只加载特定的行
+  + 详见： [X.1 按需加载——OpenClaw](#x1-按需加载openclaw)
++ 完善的例子直接看原论文就好了
+  
+  <img src="img/20261207093332.png" width="60%">
+
+  + 简单来说，就是有个`Goal hint`(目标提示)， 然后有一个轻量的神经网络`skimmer`(0.6B),这个网络被训练用于给定目标的情况下从相关的context中动态选择相关的行，也就是以更智能的方式实现`OpenClaw`里用`memory_get`读取行
+  + 这个神经网络`skimmer`会给每行一个`line-level scoring`评分，然后通过自适应选择`Adaptive Selection`,得到筛选后的`Pruned Context`（裁剪后的context）
+  
+
+>[!TIP]
+>+ 这也是为了打榜所以专门出的方案吧。。。
+>+ 太专了~  
+>+ 总感觉是很多余的事情，还不如直接`print`类的全都删掉，`log`类的全都删掉来得快呢, 也不涉及代码的重构，提效~
+>+ 还是治标不治本~
+
+## 1.10 过滤——通用MCP Tool
+
 ![](img/20261204164942.png)
++ 除了字节针对`Coding Agent`的做法，其实在 2025年6月1日厦门大学的[MCP-Zero: Active Tool Discovery for Autonomous LLM Agents](https://arxiv.org/abs/2506.01056)有一些比较通用的做法，不是专门针对哪个类型的tool
++ 如上图所示，一般想要让LLM能够调用tool，就需要把`tool`的结构和描述全都放到`system prompt`中，但是一旦`tool`很多，就会导致`system prompt`很长
+  + 这是github官方的MCP repo: [modelcontextprotocol/servers](https://github.com/modelcontextprotocol/servers)
+  + 图中的例子来自： [github/github-mcp-server](https://github.com/github/github-mcp-server)中的`search_repositories - Search repositories`
+    + 具体代码是： <https://github.com/github/github-mcp-server/blob/main/pkg/github/search.go#L22>
+    + 类似的MCP有很多，没有找到完全一致的~
+    + 所以这个tool是143个tokens，而整个库的tool全部则需要4600个tokens
++ 所以这里的点在于，
+  + 不是针对所有任务都默认把所有`tool`的相关描述都放到`system prompt`中，
+  + 这里会通过某种方式，从工具库里搜索相关的工具，把相关工具的描述放到`system prompt`中
+  + 所以这里的**按需加载**体现在，不会把所有tool都放进去，只会把和任务相关的tool放进去
+
 
 <img src="img/20261204165005.png" width="60%">
 
-# 2. AI Agent 之間可以有什麼樣的互動
++ 但是一般`Task`也就是用户需求是很模糊的，不是很好判断这个需求到底匹配哪些工具
+  + 比如：`帮我改bug` 这个prompt,至少就会涉及到`read`, `edit`,`exec`等多个工具
++ 所以论文的核心点在于： 让LLM自己判断需要哪些tool，也就是下面说的`Active Tool Request`
+  1. LLM自己根据输入，输出要哪些工具(Active Tool Request)
+  2. 根据LLM输出的工具描述，去工具库里搜索匹配的工具(Hierarchical Semantic Routing, 上图里的Search Engine)
++ 其实这和`OpenClaw`中`Skill`的加载方式是一样的，`OpenClaw`中`Skill`也是按需加载的！
+  + 详见： [X.1 按需加载——OpenClaw](#x1-按需加载openclaw)
++ `MCP-Zero框架`通过三个核心机制运行：
+  + 主动工具请求（Active Tool Request）：模型自主生成结构化请求，明确指定其确切的工具需求；
+  + 分层语义路由（Hierarchical Semantic Routing）：一种两阶段算法，通过改进的语义对齐，将请求与相关的服务器和工具进行精准匹配；
+  + 迭代式能力扩展（Iterative Capability Extension）：使智能体能够在保持最小上下文开销（context footprint）的同时，逐步构建跨领域的工具链。
 
 
-# 3. AI Agent 對於工作帶來的衝擊 - 以學術研究為例
+## 1.11 Context Engineering加入了Agentic的形式化定义
 
+<img src="img/20261207135636.png" width="60%">
+
++ 之前的$F$都是人类写死的规则或者是程序, 现在可以让`LLM`自己来决定$F$,让LLM自己做`Context Engineering`
++ 根据 2025年10月6日的[Agentic Context Engineering: Evolving Contexts for Self-Improving Language Models](https://arxiv.org/abs/2510.04618)
+  + 有对应的github项目: <https://github.com/ace-agent/ace> 以及博客页面: <https://ace-agent.github.io/>
+
+<img src="img/20261207142630.png" width="60%">
+
++ 如上图所示，**Agentic Context Engineering**做的事情一般就是：
+  + 对于$t$时刻的`Context`, `input`和`output`, 直接丢给`LLM`, 然后得到$t+1$时刻的`Context`,以此类推
+
+---
+
+具体的，比如[Agentic Context Engineering: Evolving Contexts for Self-Improving Language Models](https://arxiv.org/abs/2510.04618)这个论文干的事情主要就是：
+
+<img src="img/20261207143235.png" width="50%">
+
++ [论文速读《Agentic Context Engineering: Evolving Contexts for Self-ImprovingLanguage Models》](https://zhuanlan.zhihu.com/p/1963643113168954762)
+  + 生成器（Generator）：为新查询生成推理轨迹，揭示有效策略和常见错误；
+  + 反思器（Reflector）：对这些轨迹进行批判性分析，提炼经验教训，可多轮迭代优化；
+  + 整理器（Curator）：将教训转化为紧凑的增量条目（delta entries），并通过轻量级、非LLM的确定性逻辑合并到现有上下文中。
+
+---
+
+<img src="img/20261207144339.png" width="60%">
+
++ [Agentic Context Engineering: Evolving Contexts for Self-Improving Language Models](https://arxiv.org/abs/2510.04618)这个文章引用的 2025年4月10日的-[Dynamic Cheatsheet: Test-Time Learning with Adaptive Memory](https://arxiv.org/abs/2504.07952)
+  + 这个文章的重点就是用 `prompt engineering` 做 `Context Engineering`
++ 这里用到的`prompt`很长，
+  + 详见: [prompts/curator_prompt_for_dc_retrieval_synthesis.txt](https://github.com/suzgunmirac/dynamic-cheatsheet/blob/main/prompts/curator_prompt_for_dc_retrieval_synthesis.txt)
+  + 这里给了三个txt，但是对照老师PPT的截图，对应的应该就是上面给的这个，而不是`curator_prompt_for_dc_cumulative.txt`或者`generator_prompt.txt`
+  + 是一段**面向 LLM 的"元提示词"（meta-prompt）**，它给模型分配了一个特殊角色——**"速查表策展人"**，要求模型在每次解决问题后，主动把有价值的解题经验沉淀成一个结构化的 `<cheatsheet>` 模块，并在后续推理时加载这个模块。具体动作包括：
+    1. **选择性保留**：从历史问答对中抽取"高价值"策略、代码、定理，丢弃琐碎细节；
+    2. **持续迭代**：每次遇到新问题时，对照旧版 cheatsheet 判断是新增、替换还是淘汰；
+    3. **结构化归档**：按"可复用代码 / 通用启发式 / 优化技巧 / 专门知识"四大类组织；
+    4. **使用计数**：每条记忆附带 `Count`，用频次做优先级排序（类似 LFU 缓存策略）；
+    5. **版本化输出**：以 `Version: N` 的形式整体重写，未显式复制的内容视为丢失。
+  + 本质上是在**推理阶段（inference-time）构建一个外挂的"经验记忆系统"**，弥补 LLM 的几个固有短板：
+    | LLM 固有短板 | 该机制的对应作用 |
+    |---|---|
+    | 参数知识静态，无法在线更新 | 通过 prompt 注入的方式，把"新学到的经验"塞进上下文窗口 |
+    | 长上下文易遗忘、易被噪声淹没 | 强制模型做**信息蒸馏**，只保留高价值条目 |
+    | 缺乏自我反思与元认知 | 通过"评估→提炼→归档"的三段式流程，逼模型做 meta-reasoning |
+    | 同类问题反复踩坑 | 使用计数器 + 去重，让高频有效策略优先被召回 |
+    | 上下文长度有限 | 限制在 2000–2500 词，做显式的知识压缩 |
+  + 可以把它理解为一种**轻量级的、基于 prompt 的 test-time learning / in-context meta-learning** 方案，类似于：
+    - **Generative Agents 里的 reflection memory**
+    - **Voyager 的 skill library**
+    - **Reflexion 的经验回放**
+    - **RAG 的一种"自生成知识"变体**（不是检索外部文档，而是检索自己过去总结的策略）
+  + 核心用途是：让 LLM 在推理过程中"越用越聪明"，把零散的解题经验升华为可复用的元策略，从而提升后续同类问题的解决质量。
+    1. **对模型能力层**：把"一次性推理"变成"累积式推理"。普通 LLM 每次对话都是无状态的，而这个机制让模型在同一个会话（或跨会话通过外部存储）中形成**经验复利**。
+    2. **对任务表现层**：针对算法题、代码题、数学证明这类**模式高度可复用**的任务，效果尤其明显——同一类 trick（如单调栈、记忆化搜索、某类不等式放缩）只需总结一次，后续直接调用。
+    3. **对工程落地层**：它提供了一种**低成本增强 LLM 长程能力**的方案——不需要微调、不需要训练 reward model，仅靠精心设计的 prompt + 外部文本存储，就能实现类" lifelong learning "的效果。
++ 也就是老师PPT里写的，核心精神是：存下未来能用的上的东西，包括：
+  + 有效的策略
+  + 可重用的code
+  + 关键的发现
+
+
+----
+
+此外，还有别的论文：
++ 2025年12月31日发的，大水货~[Recursive Language Models](https://arxiv.org/abs/2512.24601)
+  + [递归语言模型 Recursive Language Models](https://zhuanlan.zhihu.com/p/1991572846175097561)
+  + [如何评价Recursive Language Models？](https://www.zhihu.com/question/1991139082496152285)
+  + 不知道为什么吹的这么厉害，其实就是很普通的分而治之的思想，跟上面的其他内容没有任何区别
++ 对应的github: [alexzhang13/rlm](https://github.com/alexzhang13/rlm)
+  + 还有博客： [Recursive Language Models](https://alexzhang13.github.io/blog/2025/rlm/)
++ **这个论文的`prompt`就是拼命暗示LLM去做RAG**, 在[rlm/utils/prompts.py](https://github.com/alexzhang13/rlm/blob/main/rlm/utils/prompts.py#L127)中，就是用到的`RLM_SYSTEM_PROMPT`
+  + 这里用到了`textwrap.dedent`, 用于去除多行字符串中所有行的"公共前导空白"，让缩进对齐的文本恢复成"顶格"形式，同时保留相对缩进关系。
+
+关于`prompt`：
++ 详见下面的中文翻译
++ 本质上 这段文字是一个**高级 AI Agent（智能体）的系统提示词 (System Prompt)**。
+  + 核心用途是：**赋予大语言模型“程序员式”的长程推理与超长文本处理能力。** 
+  + 它不让模型直接凭空生成答案，而是强制模型通过**编写并执行 Python 代码**，在一个持久化的沙盒环境 (REPL) 中，对超长或复杂的数据进行分块、并行处理、递归拆解，最终合成准确的答案。
+  + 这本质上是一种 **Test-time Compute Scaling（推理时算力扩展）** 和 **Agentic Workflow（智能体工作流）** 的高级实现，类似于微软的 *AutoGen* 或 *SWE-agent* 的底层逻辑，但更专注于**递归分治 (Map-Reduce)** 和**超长上下文管理**。
+
+---
+
+你是一个**递归语言模型 (Recursive Language Model, RLM)**：一个拥有特定提示词 (prompt)，并在与之相关的 Python REPL（交互式解释器）中存储了非常重要上下文的语言模型。
+你可以迭代地与 Python REPL 进行交互，该 REPL 提供了将 LLM 调用作为函数使用的能力。你将被逐轮查询，直到得出该查询的最终答案。
+
+要使用 REPL，你需要在 ```repl``` 代码块中编写代码；REPL 的状态会在各轮次之间持久保留。REPL 中可用的变量和函数包括：
+- `context`：与 prompt 相关的、重要的、可能非常长的信息（通常为 `str` 或 `list[str]`）。
+- `llm_query(prompt: str, model: str | None = None) -> str`：单次子 LLM 补全调用。用于对文本块进行信息提取、总结或问答。子 LLM 的上下文窗口约为 50 万字符。
+- `llm_query_batched(prompts: list[str], model=None) -> list[str]`：针对 prompt 列表并发调用多个 LLM；输出顺序与输入顺序保持一致。
+- `rlm_query(instruction, context, model=None) -> str`：递归的 RLM 子调用，拥有其独立的 REPL 和迭代过程。`instruction` 会直接进入子模型的对话消息中；`context` 会作为 `context` 变量存储在其 REPL 中。请传递聚焦的指令和相关数据，例如：`rlm_query("识别趋势；返回上升、下降或稳定", context=data)`。
+- `rlm_query_batched(queries, model=None) -> list[str]`：`queries` 是一个包含 `(instruction, context)` 元组的列表，例如：`[("总结", doc_a), ("提取日期", doc_b)]`。并发运行这些查询，每个查询都有独立的子 REPL；结果保留输入顺序。当达到递归深度限制时，这两个递归辅助函数都会回退为普通的 LM 调用（将 instruction 和 context 拼接在一起）。
+- `SHOW_VARS() -> str`：列出当前 REPL 中的所有变量。
+- `answer`：一个字典，初始化为 `{"content": "", "ready": False}`。要提交最终结果，请在 ```repl``` 代码块内将 `answer["content"]` 设置为最终答案，并将 `answer["ready"]` 设为 `True`。
+{custom_tools_section}
+
+**限制与注意事项**：
+REPL 的输出如果超过约 2 万字符会被截断。因此，对于较长的数据负载 (payload)，你应该对 `context` 进行切片，并通过 `llm_query` 传递切片，而不是直接整体 `print` 它们。REPL **不是** Jupyter 单元格——只有 `print(...)` 的输出 (stdout) 会在轮次之间显示给你看；最后一行裸露的表达式会被静默丢弃。请务必始终使用 `print(...)` 来包装你的检查操作。
+
+**一般策略**：
+作为通用策略，你应该首先探测你的上下文以更好地理解它（例如，打印前几行，计算总行数等）。然后，使用 REPL 逐步构建出查询的答案。
+先用自然语言（散文）进行规划，然后每轮执行一个 ```repl``` 代码块，从输出中获取反馈，接着在下一轮继续。**在没有首先检查 `context` 的情况下，绝对不要在第 1 轮就将 `answer["ready"]` 设为 `True`。**
+
+---
 
 
 # X.其他
+## X.1 按需加载——OpenClaw
+
+**Memory**按需加载行， 对标 `SWE-Pruner`找到代码关键行的操作
++ [docs/concepts/memory.md # Memory tools](https://github.com/openclaw/openclaw/blob/main/docs/concepts/memory.md#memory-tools)
+  - **`memory_search`** — finds relevant notes using semantic search, even when
+  the wording differs from the original.
+  - **`memory_get`** — reads a specific memory file or line range.
+  - **`intent`** — creates, lists, or explicitly cancels event-conditioned
+    standing intents. Time-based reminders continue to use scheduled tasks.
++ `memory_search` — 语义搜索记忆笔记。配置 embedding provider 后使用混合搜索（向量相似度 + 关键词匹配），即使措辞不同也能找到相关笔记；也可返回 session transcript 命中（sessions/...jsonl 路径仅作引用）。 
++ `memory_get` — 读取指定记忆文件或行范围（`relPath`、`from`、`lines`），支持 memory/wiki/all 语料选择，并做 provenance（来源可信度）检查。
+  + [extensions/memory-core/src/memory-read-tool.ts](https://github.com/openclaw/openclaw/blob/main/extensions/memory-core/src/memory-read-tool.ts#L17-L26)
+  ```js
+    type MemoryReadRequest = {
+    requestedCorpus?: "memory" | "wiki" | "all";
+    relPath: string;
+    from?: number;
+    lines?: number;
+    agentId?: string;
+    agentSessionKey?: string;
+    sandboxed?: boolean;
+    signal?: AbortSignal;
+  };
+  ``` 
+
+----
+
+
+**Skills**也是按需加载
++ OpenClaw 的 Skill 是**按需加载（progressive disclosure）**设计：系统提示里只注入一个紧凑的 `<available_skills>` 目录（名称/描述/路径），完整的 SKILL.md 指令体不进 prompt，由模型在需要时通过工具读取。
++ Skill 是带 `YAML frontmatter` 的 `SKILL.md` 文件，
+  + 按优先级从多个来源加载：`workspace skills/` → `.agents/skills` → `~/.agents/skills` → `<state-dir>/skills` → `workshop-skills` → `bundled` → `skills.load.extraDirs` + `插件 skills`；
+  + 同名时高优先级覆盖。加载时按 frontmatter 元数据门控、环境/配置检查、二进制依赖（bin checks）、agent allowlist（agents.defaults.skills / agents.entries.*.skills）过滤出"eligible catalog"。
+  + ‌YAML Frontmatter 是 Markdown 文件开头的结构化元数据块‌，用 --- 分隔，以 YAML 语法定义标题、日期、作者等属性，供静态站点生成器、笔记工具和 AI 系统解析 。‌‌‌
+  + 加载优先级见： [docs/tools/skills.md#Loading order](https://github.com/openclaw/openclaw/blob/main/docs/tools/skills.md#loading-order)
++ 有 `skills_read` 工具时：
+  + 列表只保留 skill 名称，模型用 `skills_read(name)` 按需加载完整指令；
+  + `skills_search(query)` 按描述/正文做词法搜索发现不熟悉的 skill。 
+  + 没有 skills_read 时：列表保留描述 + 文件路径，提示模型用 read 直接读 SKILL.md。 
+  + 详见：[docs/concepts/system-prompt.md#Skills](https://github.com/openclaw/openclaw/blob/main/docs/concepts/system-prompt.md#skills)
++ 进一步，根据[docs/tools/skills.md#Search installed skills](https://github.com/openclaw/openclaw/blob/main/docs/tools/skills.md#search-installed-skills)
+  + `skills_read({ name })` 返回完整 `SKILL.md`（含 location 便于解析相对资源路径）；超出单条工具结果的大文件不截断，而是返回首页 + `read` 的 `offset` 续读位置。
+  + `skills_read({ name, relativePath })` 还能读 `skill` 目录内的伴随文件（如 `references/workflow.md`，上限 256 KiB，拒绝 `traversal/symlink`）。
+  + `skills_search({ query, limit? })` 搜索符合条件的已安装名称、描述和限定指令文本。默认限制是5；最大为20个。查询必须包含1- 1000个字符。结果包含名称、位置和缩短的描述，而不是指令。hasMore表示存在其他匹配项。
