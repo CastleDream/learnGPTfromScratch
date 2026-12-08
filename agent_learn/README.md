@@ -9,6 +9,11 @@
 + 看这个： [【4K画质精修】李宏毅 机器学习 2026 春季｜《机器学习 2026 Spring》全套课程完整版](https://www.bilibili.com/video/BV1iqVm68EwW/?spm_id_from=333.788.videopod.episodes&vd_source=1019ffdc843339404e9df6ae52ff9e77&p=4)
 + ppt/pdf/课程大纲: [ML 2026 Spring](https://speech.ee.ntu.edu.tw/~hylee/ml/2026-spring.php)
 
+在看上述视频的时候，中间可能会需要前置知识的视频，来自:
++ [【4K画质精修】李宏毅 机器学习 2025 秋季｜《生成式AI与机器学习导论 2025 FALL》全套课程完整版](https://www.bilibili.com/video/BV1PSEM62EU6/?spm_id_from=333.337.search-card.all.click&vd_source=1019ffdc843339404e9df6ae52ff9e77)
++ 这个和课程安排的内容是完全对应的
++ ppt/pdf/课程大纲: [ML 2025 FALL](https://speech.ee.ntu.edu.tw/~hylee/GenAI-ML/2025-fall.php)
+
 
 其他资料：
 + [《从零开始构建智能体》](https://hello-agents.datawhale.cc/#/)
