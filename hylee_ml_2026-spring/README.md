@@ -34,4 +34,5 @@
 |AI Agent(1/3)	Context Engineering 基本概念解說|2026.12.3~12.7| `Context Engineering`基本概念解说和各种演进变体|
 |AI Agent(2/3)	AI Agent 之間可以有什麼樣的互動| 2026.12.7~12.7| AI Agent之间的互动~娱乐性比较强|
 |AI Agent(3/3) 對於工作帶來的衝擊 - 以學術研究為例|2026.12.8~12.8|AI Agent的科研全流程，从idea到review|
-
+|加快語言模型生成速度 (1/2)：Flash Attention|2026.12.11~|
+|加快語言模型生成速度 (2/2)：KV Cache|
