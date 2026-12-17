@@ -3,6 +3,11 @@
 https://github.com/huggingface/transformers/blob/main/src/transformers/models/gpt2/modeling_gpt2.py
 https://github.com/karpathy/nanoGPT/blob/master/model.py
 
+在 `transformers`-v2.4.0版本的时候，早期的库看着真干净啊~
++ [transformers-v2.4.0: src/transformers/configuration_gpt2.py](https://github.com/huggingface/transformers/blob/v2.4.0/src/transformers/configuration_gpt2.py)
++ [transformers-v2.4.0: src/transformers/modeling_gpt2.py](https://github.com/huggingface/transformers/blob/v2.4.0/src/transformers/modeling_gpt2.py)
+这两个代码其实和`Andrej Karpathy`讲的基本一样了
+
 其实这部分视频课程对应的代码在: https://github.com/karpathy/build-nanogpt youtubu原始视频链接下面有写，但是字太多了，没注意到
 还是在  2024年6月11日这个新闻里看到的[Karpathy最新四小时视频教程：从零复现GPT-2，通宵运行即搞定](https://www.thepaper.cn/newsDetail_forward_27688222)
 
