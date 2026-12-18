@@ -8,6 +8,8 @@
   - [3.7 AI Agent写论文+审论文比赛(Agent狼人杀闯进科研圈)](#37-ai-agent写论文审论文比赛agent狼人杀闯进科研圈)
   - [3.8 总结](#38-总结)
 
+以下内容来自: [AI Agent - 2](https://speech.ee.ntu.edu.tw/~hylee/ml/ml2026-course-data/agent_era.pdf)
+
 # 3. AI Agent 對於工作帶來的衝擊 - 以學術研究為例
 
 ## 3.1 政治经济学教授用CC写论文

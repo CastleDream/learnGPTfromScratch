@@ -5,6 +5,9 @@
   - [2.3 剧本杀](#23-剧本杀)
   - [2.3 moltbook](#23-moltbook)
 
+
+以下内容来自: [AI Agent - 2](https://speech.ee.ntu.edu.tw/~hylee/ml/ml2026-course-data/agent_era.pdf)
+  
 # 2. AI Agent 之間可以有什麼樣的互動
 
 ## 2.1 互动方式有效性
