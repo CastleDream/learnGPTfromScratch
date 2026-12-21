@@ -7,6 +7,7 @@
     - [2. 知识编辑（Model Editing）](#2-知识编辑model-editing)
   - [5. 面经/llm题库/优秀教程](#5-面经llm题库优秀教程)
   - [GPU问题](#gpu问题)
+  - [Git push临时增大缓存区](#git-push临时增大缓存区)
 
 # learnGPTfromScratch
 
@@ -158,3 +159,11 @@
 B站课程下面有个评论挺好：
 >[!NOTE]
 > 去github上搜nanoChat，适配一下**kaggle上的双T4免费gpu**，然后就可以尝试从零开始跑一个大模型出来了。跑完再来慢慢去调预训练，sft，强化学习等等，这个时候可能再来慢慢看课程理解更深刻。我觉得这样更好，我们跑模型都知道要更好的设置奖励训练才会好，那对人也是一样的。
+
+
+## Git push临时增大缓存区
+```bash
+git -c http.postBuffer=5242880 push
+# postBuffer单位是字节（bytes）
+# 5242880 是 50MB，不够可以设置更大
+```

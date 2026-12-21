@@ -4,6 +4,8 @@
     - [4.2.1 Sinusoidal Positional Embedding基本概念](#421-sinusoidal-positional-embedding基本概念)
     - [4.2.2 Sinusoidal Positional Embedding为什么可以体现相对位置\[体现为“固定旋转”（线性变换）\]](#422-sinusoidal-positional-embedding为什么可以体现相对位置体现为固定旋转线性变换)
   - [4.3 Relative Positional Embedding](#43-relative-positional-embedding)
+    - [4.3.1 ALiBi](#431-alibi)
+    - [4.3.2 以T5为例(learn相对位置的bias)](#432-以t5为例learn相对位置的bias)
   - [4.4 RoPE](#44-rope)
   - [4.5 Train short, test long](#45-train-short-test-long)
   - [4.6 No Positional Embedding?!](#46-no-positional-embedding)
@@ -225,21 +227,69 @@ Out[4]: 54410.14313077674
 
 既然觉得相对位置重要，那就直接建模相对位置就好了，不需要再让绝对位置隐含相对位置~
 
+### 4.3.1 ALiBi
 <img src="img/20261218132349.png" width="60%">
 
 + [Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation](https://arxiv.org/abs/2108.12409)
-+ `ALiBi`的思想非常简单，不会在输入网络的嵌入上叠加位置向量
-+ 
++ [知乎文章： 大模型位置编码-ALiBi位置编码](https://zhuanlan.zhihu.com/p/656684326)
++ `ALiBi`的思想非常简单，
+  + 不在输入网络的嵌入上叠加位置向量
+  + 而是在正常计算完 注意力权重 之后，直接从里面减去$b(m-n)$, 这里的$m-n$就是相对位置，$b$是手动设置的常量
+  + 这样的话，距离越远，则`attn_weight`就越小
+  + 可以给不同的`attn head`设置不同的`b`
 
-![](img/20261218132451.png)
+|论文图示|结果图示|
+|---|---|
+|![](img/20261221155335.png)|![](img/20261221160059.png)|
+|当给每个`head`计算`attention scores`时，<br/>`Linear Biases`(ALiBi)这个方法就是给每个`attention scores`(左, 即: qk算出来的注意力权重)加一个常数偏置(constant bias,右)<br/>使用`ALiBi`方法的时候，不会在网络底部添加位置嵌入|实验结果：<br/>横轴表示输入长度<br/>纵轴是困惑度`perplexity`, 越低表示模型效果越好<br/>marker是方形的，就是`Sinusoidal`,其他表示就是`ALiBi`的<br/>可以看出：<br/>1. 哪怕`ALiBi`是在512的长度训练，但是推理也由于任何一个用`Sinusoidal`训练的长度<br/>2.`ALiBi`在 1536和2048训练的结果差不多~，两条线看着差不多要重合了 |
+
+### 4.3.2 以T5为例(learn相对位置的bias)
+
+如果说上面 ALiBi这么简单的用线性偏置描述相对位置的方法就可以取得这么好的效果，那么把上面的手动设定的$b$改成可学习的参数会不会更好？
+
+其实在`ALiBi`之前，就有很多工作是`learn`相对位置的`bias`的
+
+<img src="img/20261218132451.png" width="60%">
+
 + [Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer](https://arxiv.org/abs/1910.10683)
++ 其实`T5`里就是可学习的参数，但是还没有`ALiBi`效果好
++ 所以给人们的启示就是:
+  + 绝对位置没那么重要，相对位置最重要！
+  + 要去研究相对位置，效果杠杠的~ 分分钟SOTA
 
 ## 4.4 RoPE
 
-![](img/20261221150739.png)
+`RoPE`是比`ALiBi`还早出现的，同时在一些指标上，`ALiBi`比`RoPE`还好，但是最终得以广泛应用的是`RoPE`
 + [RoFormer: Enhanced Transformer with Rotary Position Embedding](https://arxiv.org/abs/2104.09864)
 
+<img src="img/20261221150739.png" width="60%">
+
++ 左上图示： `Sinusoidal Positional Embedding`这种绝对位置编码
++ 左下图示： `ALiBi`这种相对位置编码
++ 右侧图示： `RoPE`的基本方法
+  + 在计算`attn_weight`(也就是: `attention scores`)之前，把对应的$q_B$和$k_A$都加入位置信息
+  + 这里加入的方式比较特别，不是像之前那样直接加减一个常量/向量
+  + 而是通过矩阵旋转的方式内嵌进去位置信息，得到$q_B^m$和$k_A^n$
+  + 靠这种方式得到的$q_B^m$和$k_A^n$进行计算，可以等价于计算$(k_A)TR_{m-n}q_B$， 其中$R_{m-n}$也是只和$q_B$和$k_A$的位置$m$和$n$有关的一个矩阵
++ `RoPE`的方法不影响`attn_weight`的计算过程
+  + 所以不会影响`FlashAttention`的优化操作，也不会影响`kv-cache`(这时候存的就不是$k_A$了，而是$k_A^n$了)
+  + 相比于`ALiBi`,对工程更友好，不需要修改很多东西~
+
+---
+
 ![](img/20261221150801.png)
++ 可以回忆一下之前在`Sinusoidal Positional Embedding`里的内容，最后推理出的两个位置向量的相对关系表示的矩阵，其实每组都是一个顺时针旋转矩阵
++ 因此，其实`相对位置关系`可以描述成`旋转角度`
++ 这里分析的方式也是类似的，也是两个两个一组进行分析
+  + 关于为什么是两两一组进行旋转，而不是整个向量一起旋转，见[Transformers 中，词向量的排列本身就包含了位置信息，为什么还需要位置编码？ - 巧睿奇AI的回答 - 知乎](https://www.zhihu.com/question/647150549/answer/3520531981)的评论
+  + 答：
+
+左半图：
++ 这里的操作就是只对前两维进行旋转
+  + 右侧的$n\theta$其实是弧度，不是角度；$m\theta$同理
+
+右半图：
++ 也是每两维，每两维进行旋转
 
 ![](img/20261221150829.png)
 
