@@ -201,24 +201,96 @@ Out[4]: 54410.14313077674
 
 ![](img/20261218132338.png)
 + `Sinusoidal Positional Embedding`中隐含的对`相对位置关系`的建模，理论上会对后续`self-attention`的建模有什么影响？
-+ 左半图：
-  + 基本的符号定义，目的是观察这样的位置向量引入对计算出的`attn`会有什么影响
+
+这里先不考虑`位置向量`是如何编码的，单纯考虑如果还是使用`加`的方式把位置向量加到嵌入中去，则：
++ 基本的符号定义，目的是观察这样的位置向量引入对计算出的`attn`会有什么影响
++ 这里$q_B \cdot k_A = (q_B)^T k_A$依然是说明这里用来计算的都是一维向量，两个一维向量的点乘结果 = 对应进行矩阵乘法的计算结果
++ 根据 加法分配律‌：矩阵加法的转置等于转置后相加，即 $(A+B)^T = A^T + B^T$
++ 从上图可以看出：
+  + 结果的第一行：$x_B^TW_q^TW_kx_A$ 这部分内容只和词嵌入部分有关，只和$x_B$和$x_A$有关
+  + 结果的第二行: 有位置也有内容
+  + 结果的第三行: $p_m^TW_q^TW_kp_n$只有位置，不过这里只能体现绝对位置，看不出$p_m$和$p_n$的相对位置关系，因此需要在位置嵌入里包含/建模相对位置关系
++ 这里**假设用一个矩阵表示相对位置关系**(`Sinusoidal Positional Embedding`符合这个特征，也有很多其他方式也符合这个特征)
+  + $p_{k+r} = M_rp_k$
+  + 对应到: $p_m$和$p_n$, 则可以表示为: $p_m = M_{m-n}p_n$
+  + 代入$p_m^TW_q^TW_kp_n$, 得到 $(M_{m-n}p_n)^TW_q^TW_kp_n$
++ 继续化简，和 右半图 一样
+  + 根据 ‌乘法逆序律‌：矩阵乘积的转置等于转置后的逆序乘积，即 $(AB)^T = B^TA^T$
+  + 就得到了和相对位置有关的结果:  $p_n^TM_{m-n}^TW_q^TW_kp_n$中的$M_{m-n}^T$
++ 所以**从整体的三行结果来看： 这个相对位置关系的影响非常有限**。。。
++ 即： `Sinusoidal Positional Embedding`这种绝对位置编码，**虽然包含一些相对位置关系的建模，但是这种相对位置关系的建模，对最后的自注意力机制的影响十分有限~**
+ 
 
 ## 4.3 Relative Positional Embedding
 
-![](img/20261218132349.png)
+既然觉得相对位置重要，那就直接建模相对位置就好了，不需要再让绝对位置隐含相对位置~
+
+<img src="img/20261218132349.png" width="60%">
+
 + [Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation](https://arxiv.org/abs/2108.12409)
++ `ALiBi`的思想非常简单，不会在输入网络的嵌入上叠加位置向量
++ 
 
 ![](img/20261218132451.png)
 + [Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer](https://arxiv.org/abs/1910.10683)
 
 ## 4.4 RoPE
+
+![](img/20261221150739.png)
 + [RoFormer: Enhanced Transformer with Rotary Position Embedding](https://arxiv.org/abs/2104.09864)
 
+![](img/20261221150801.png)
+
+![](img/20261221150829.png)
+
+![](img/20261221150944.png)
+
+![](img/20261221151001.png)
+
+![](img/20261221151019.png)
+
+![](img/20261221151041.png)
+
 ## 4.5 Train short, test long
+参考： [How LLMs Scaled from 512 to 2M Context: A Technical Deep Dive](https://amaarora.github.io/posts/2025-09-21-rope-context-extension.html)
+
+![](img/20261221151712.png)
+
+![](img/20261221152942.png)
+
++ [Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation](https://arxiv.org/abs/2108.12409)
+
+![](img/20261221153032.png)
+
++ [Extending Context Window of Large Language Models via Positional Interpolation](https://arxiv.org/abs/2306.15595)
++ [Extending Context is Hard…but not Impossible](https://kaiokendev.github.io/context#a-bigger-problem)
+
+![](img/20261221153152.png)
+
+![](img/20261221153207.png)
+
+![](img/20261221153248.png)
++ <https://www.reddit.com/r/LocalLLaMA/comments/14lz7j5/ntkaware_scaled_rope_allows_llama_models_to_have/>
++ [YaRN: Efficient Context Window Extension of Large Language Models](https://arxiv.org/abs/2309.00071)
++ [Extending the Context of Pretrained LLMs by Dropping Their Positional Embeddings](https://arxiv.org/abs/2512.12167)
+
+
+![](img/20261221153348.png)
++ <https://www.reddit.com/r/LocalLLaMA/comments/14mrgpr/dynamically_scaled_rope_further_increases/>
+
+![](img/20261221153518.png)
+
+![](img/20261221153533.png)
++ [LongRoPE: Extending LLM Context Window Beyond 2 Million Tokens](https://arxiv.org/abs/2402.13753)
 
 
 ## 4.6 No Positional Embedding?!
+
+![](img/20261221153610.png)
+
+![](img/20261221153626.png)
++ [The Impact of Positional Encoding on Length Generalization in Transformers](https://arxiv.org/abs/2305.19466)
++ [Extending the Context of Pretrained LLMs by Dropping Their Positional Embeddings](https://arxiv.org/abs/2512.12167)
 
 
 # X. 其他
