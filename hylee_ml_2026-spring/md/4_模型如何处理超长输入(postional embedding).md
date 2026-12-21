@@ -8,6 +8,7 @@
   - [4.5 Train short, test long](#45-train-short-test-long)
   - [4.6 No Positional Embedding?!](#46-no-positional-embedding)
 - [X. 其他](#x-其他)
+  - [X.1 Sinusoidal Positional Embedding真的能让网络得到相对位置关系吗？](#x1-sinusoidal-positional-embedding真的能让网络得到相对位置关系吗)
 
 
 以下内容来自: 
@@ -136,8 +137,16 @@ Out[4]: 54410.14313077674
 
 ### 4.2.2 Sinusoidal Positional Embedding为什么可以体现相对位置[体现为“固定旋转”（线性变换）]
 ![](img/20261218132226.png)
-+ 为什么`transformer`要选择`Sinusoidal Positional Embedding`作为编码方案呢
+
+为什么`transformer`要选择`Sinusoidal Positional Embedding`作为编码方案呢
 + 虽然上面那个旋转的指针系统看着不错，确实可以通过使用向量的方式唯一定位一个位置
++ 但是真正重要的是这种编码可以体现`相对位置`
+
+关于`relative position`, 如上图所示：
++ 左半图， 不管输入是`猫吃了鱼`，还是`.....(一大坨文字)猫吃了鱼`，都希望`鱼`能够关注相对位置，尽可能的找到`猫`，即: `attend`到`猫`的时候更关注相对位置
++ 右半图，以及如果说`鱼`和`猫`的相对位置太远了，注意力就要变小一些，这样才符合常理
+
+---
 
 原始的`Transformer`论文中，关于`position embedding`, 有以下内容：
 >[!NOTE]
@@ -150,13 +159,50 @@ Out[4]: 54410.14313077674
 + [我在哪里？位置编码，从正弦到 RoPE](https://gangliao.ai/books/attention-from-scratch/zh/positions/?spm=a2ty_o01.29997173.0.0.e3e3c921Zj9TD1)
   + 这里有个时钟的动图，画的挺好的
 
-![](img/20261218132253.png)
+---
+
+<img src="img/20261218132253.png" width="60%">
+
++ $p_k$表示位置$k$的位置向量，
++ $M_r$是一个矩阵
++ $p_{k+r}$就是和$p_k$相对距离为$r$的另一个位置向量
++ 所以$M_r$就是`matrix relation`的意思，目的就是要找出一个矩阵，可以建立$p_k$和$p_{k+r}$的相对位置关系
+  + 上面列的三个公式:
+  + $p_4 = M_3p_1$
+  + $p_14 = M_3p_11$
+  + $p_104 = M_3p_101$
+  + 是想说明，这个相对位置矩阵，和$p_k$以及$p_{k+r}$都没关系，只和$r$这个相对位置有关系
++ 为了简化表示，这里用$z$代替$10000^{2i/d}$
++ 直接反向推理两个位置($p_k$和$p_{k+r}$)之间的关系，看看这个$M_r$长什么样
+  + 这里还复习了一下`cos`和`sin`的计算公式~（三角函数合角公式）
+  + 具体推理过程见下图——其实和[Transformers 中，词向量的排列本身就包含了位置信息，为什么还需要位置编码？ - 巧睿奇AI的回答 - 知乎](https://www.zhihu.com/question/647150549/answer/3520531981)这个人说的是一个东西，但是这个人的证明过程写法有点繁琐
+  + 建议自己手写一遍，其实很简单，就是个简单的代入替换~ 然后搞清楚乘法加法把$M_r$矩阵构建好就行
+
+---
 
 ![](img/20261218132308.png)
-
 ![](img/20261218132325.png)
++ 推理截止到左半图的$M_{r,i}$矩阵就够了,从这个矩阵就可以看出:
+  + 这个矩阵只和$r$有关，即: 只和两个要计算 相对位置 的关系的向量的 相对位置 有关
+  + 这个$r$的取值其实很简单~
+  + 因为`Sinusoidal Positional Embedding`
++ 之后右半图就是扩展一下
+  + $i$取不同的值，构建出一个很大的 表示相对位置 的矩阵~
+  + 右图表示的就是`两个完整的位置向量`，通过一个矩阵表示 相对位置关系~
++ 所以要表达的就是:
+  + **通过`Sinusoidal Positional Embedding`编码的位置向量，天然可以表示相对位置关系**
+
+>[!TIP]
+>那么问题来了<br/>
+>**构建的位置向量里隐含了对相对位置关系的建模，模型就一定能解读/学习利用到这层意思吗**
+><br/>详见： [X.1 Sinusoidal Positional Embedding真的能让网络得到相对位置关系吗？](#x1-sinusoidal-positional-embedding真的能让网络得到相对位置关系吗)
+
+---
 
 ![](img/20261218132338.png)
++ `Sinusoidal Positional Embedding`中隐含的对`相对位置关系`的建模，理论上会对后续`self-attention`的建模有什么影响？
++ 左半图：
+  + 基本的符号定义，目的是观察这样的位置向量引入对计算出的`attn`会有什么影响
 
 ## 4.3 Relative Positional Embedding
 
@@ -176,5 +222,51 @@ Out[4]: 54410.14313077674
 
 
 # X. 其他
+## X.1 Sinusoidal Positional Embedding真的能让网络得到相对位置关系吗？
+
+**prompt**: 
+```bash
+原始的Attention is all you need论文中使用的位置向量的表示方法Sinusoidal Positional Embedding，确实可以证明 这样构造的位置向量隐含了一个相对位置的关系，但是这个关系是三角函数表示的
+
+但是我以前看过时序建模相关的论文，比如说天气预报领域，对于带有周期性的表现出sin，cos类关系的情况，神经网络无法很好的建模sin/cos这类的三角函数
+
+我的疑问是:
+虽然按照Sinusoidal Positional Embedding构造的位置向量确实隐含了一个相对位置的关系，但是Transformer类网络真的可以在训练过程中学到这样的关系吗？
+
+有这方面研究的论文吗？比如观察某层里是否两个位置的向量真的满足上面建模的相对位置关系
+```
+
+时序建模（如天气预报）中观察到的“神经网络难以拟合 sin/cos 关系”的现象，在 NLP 的 Transformer 中同样存在。以下是具体的原理解释及相关研究论文的支撑。
+
+**理论上 Sinusoidal Positional Embedding (正弦位置编码) 具备完美的相对位置线性变换性质，但大量的实证研究（Empirical Studies）和探测分析（Probing Analysis）表明，Transformer 实际上很难在训练过程中真正“学到”或“利用”这种复杂的三角函数相对关系。**
+1.**为什么 Transformer 很难学到 Sinusoidal 的相对位置关系**？
+  1. **频谱偏差（Spectral Bias）**  
+     正如在时序任务中的观察，神经网络（包括 MLP 和注意力机制中的权重矩阵）在梯度下降优化时，存在强烈的“频谱偏差”：它们倾向于优先学习低频、平滑的函数，而极难精确拟合高频的 sin/cos 波动 [[40]]。要让注意力权重矩阵 $W$ 去精确解码出 $PE_{pos+k} = M_k \cdot PE_{pos}$ 中的变换矩阵 $M_k$，需要网络跨越复杂的优化景观，这在实际训练中往往无法完美收敛。
+  2. **捷径学习（Shortcut Learning）**  
+     Transformer 的自注意力机制非常强大。当面对复杂的正弦相对位置信号时，模型往往会“走捷径”：它更倾向于依赖 Token 的**内容语义（Content-based）** 或学习到的**绝对位置特征**来进行匹配，而不是费力去解码底层的三角函数相对规律。
+  3. **长度外推（Extrapolation）失败的实证反证**  
+     如果模型真的学到了 Sinusoidal PE 完美的相对位置数学规律，它应该能无缝泛化到比训练序列更长的长度（因为三角函数是无限延伸的）。但实证表明，原始 Sinusoidal PE 的 Transformer 在长度外推时性能会断崖式下跌。这反证了模型只是“死记硬背”了训练长度内的绝对位置模式，而没有掌握相对位置的解析规律。
+2. **关于网络能否学到三角函数表示的相对位置关系的论文**
+  + [RoFormer: Enhanced Transformer with Rotary Position Embedding (Su et al., 2021)](https://arxiv.org/abs/2104.09864)
+    + 传统方法（包括 Sinusoidal PE）是将位置信息“加”到上下文表示中（"add the position information to the context representation"），这导致相对位置依赖无法在自注意力公式中显式体现 
+    + RoPE 的动机正是为了解决这个问题。它通过旋转矩阵，使得 Query 和 Key 的内积结果天然且显式地只依赖于它们的相对距离（"incorporates the explicit relative position dependency in self-attention formulation"）。
+    + 这反证了：如果不用 RoPE 这种显式方法，模型就必须依靠注意力权重矩阵去“隐式”解码 Sinusoidal 的三角函数线性变换关系，这在优化上是低效且不稳定的。
+  + [On Position Embeddings in BERT (Wang et al., ICLR 2021)](https://scispace.com/pdf/on-position-embeddings-in-bert-3awyynhs9z.pdf)
+    + 还有个ICLR演讲的ppt: [On Position Embeddings in BERT](https://iclr.cc/media/Slides/iclr/2021/virtual(06-16-00)-06-16-00UTC-3249-on_position_emb.pdf)
+    + 该论文明确提出了三个用于 Probing 位置编码的属性：单调性（Monotonicity）、平移不变性（Translation Invariance）和对称性（Symmetry）
+    + 论文通过“相同词探测（Identical Word Probing）”等实证方法发现，即使模型使用了带有正弦参数化的位置编码（learnable sinusoidal APEs/RPEs），其在实际注意力矩阵中展现出的衰减模式，也往往偏离完美的理论平移不变性, 模型在实际训练中，往往会“走捷径”，更依赖于 Token 的绝对位置索引或语义内容，而不是去严格遵守底层的三角函数相对规律。
+    + 知乎博客：[Bert 中的position embedding](https://zhuanlan.zhihu.com/p/358609522)
+  + [On the Spectral Bias of Neural Networks (Rahaman et al., ICML 2019)](https://arxiv.org/abs/1806.08734)
+    + 论文严格证明了多层感知机（MLP）在梯度下降优化时存在“频谱偏差（Spectral Bias）”，即网络会优先拟合目标函数的低频分量，而极难精确拟合高频的波动（如 sin/cos 的高频部分）。这从优化动力学的底层数学原理上，完美解释了在时序建模（天气预报）中观察到的现象，并且这一原理同样适用于 Transformer 中试图解码 Sinusoidal PE 线性变换关系的注意力权重矩阵。
+  + [Absolute Position Embedding Learns Sinusoid-like Waves for Attention Based on Relative Position](https://aclanthology.org/2023.emnlp-main.2.pdf)
+    + 研究发现，当使用完全可学习的绝对位置编码（Learnable Absolute PE） 训练 Transformer 时，模型在训练过程中会自发地学习并收敛到类似正弦波（Sinusoid-like waves）的表示。
+    + 这恰恰说明，固定的 Sinusoidal PE 并不是模型理解位置关系的“唯一真理”或“最优解”。模型如果认为某种正弦模式有用，它完全可以通过可学习参数自己拟合出来；而固定死 Sinusoidal PE 反而可能因为频谱偏差和优化捷径，导致模型无法充分利用其理论上的相对位置性质。
 
 
+**总结：**
+1. **理论性质≠优化可行性**：
+   1. Vaswani (2017) 证明了 Sinusoidal PE 具备表示相对位置的数学潜力，但 Rahaman (2019) 和 Wang (2021) 的实证表明，神经网络很难在优化过程中真正利用这种复杂的隐式关系。
+   2. **Sinusoidal PE** 是一种“理论上优美，但优化上反直觉”的设计。它把相对位置的数学性质交给了神经网络去“隐式学习”，而神经网络偏偏不擅长学这个。
+2. **现代 LLM 的终极选择**：
+   1. 包括 LLaMA、Qwen、Baichuan 在内的所有现代主流大模型，都彻底抛弃了原始的 Sinusoidal PE，转而全面采用 RoPE (Rotary Position Embedding)。RoPE 的伟大之处在于，它利用了三角恒等式，但不让神经网络去拟合三角函数，而是通过确定性的几何旋转，将相对位置关系“硬编码”进注意力分数的计算中，对优化器完全透明。
+   2. **RoPE** 则是一种“工程与数学结合”的设计。它利用了 sin/cos 的三角恒等式，但**不让神经网络去拟合 sin/cos**，而是直接在计算注意力分数前，对 Q 和 K 向量进行确定性的几何旋转。这样，相对位置关系在数学上被严格保证，且对优化器完全透明，极大地提升了模型的训练稳定性和长度外推能力。
