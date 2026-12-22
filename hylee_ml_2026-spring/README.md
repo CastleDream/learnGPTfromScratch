@@ -36,4 +36,4 @@
 |AI Agent(3/3) 對於工作帶來的衝擊 - 以學術研究為例|2026.12.8~12.8|AI Agent的科研全流程，从idea到review|
 |加快語言模型生成速度 (1/2)：Flash Attention|2026.12.11~12.14|
 |加快語言模型生成速度 (2/2)：KV Cache|2026.12.14~12.18|- **prefill和decode过程详解**<br/>- 为什么只有kv cache，没有q cache<br/>- transformer版本代码冗余<br/>- 单独把网页中某个选中的元素放在一个新页面上|
-|深入模型內部架構：模型如何處理超長輸入(Positional Embedding)|2026.12.18~|- Sinusoidal Positional Embedding建模相对位置关系的有效性<br/>- 为什么是两维旋转，而不是整个向量一起旋转?<br/>- 为什么二维中多个旋转矩阵相乘等于角度相加<br/>- 位置推理，顺序感知... <br/>- rope实操  |
+|深入模型內部架構：模型如何處理超長輸入(Positional Embedding)|2026.12.18~|- Sinusoidal Positional Embedding建模相对位置关系的有效性<br/>- 为什么是两维旋转，而不是整个向量一起旋转?<br/>- 为什么二维中多个旋转矩阵相乘等于角度相加<br/>- 位置推理，顺序感知... <br/>- rope实操(RoPE不保证相对距离越远，注意力权重越小)  |
