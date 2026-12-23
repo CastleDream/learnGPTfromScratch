@@ -13,6 +13,11 @@
     - [4.4.3 旋转矩阵相对位置公式推导](#443-旋转矩阵相对位置公式推导)
     - [4.4.4 RoPE不保证相对距离越远，attn\_weight越小(RoPE实操)](#444-rope不保证相对距离越远attn_weight越小rope实操)
   - [4.5 Train short, test long](#45-train-short-test-long)
+    - [4.5.1 基本概念和性能比较](#451-基本概念和性能比较)
+    - [4.5.2 为什么RoPE不能train shot, test long](#452-为什么rope不能train-shot-test-long)
+    - [4.5.3  Position Interpolation, PI](#453--position-interpolation-pi)
+    - [4.5.4 Frequency-Based Approach(高频和低频分开修改)](#454-frequency-based-approach高频和低频分开修改)
+    - [4.5.5 Frequency-Based Approach——NTK-Aware Scaled RoPE](#455-frequency-based-approachntk-aware-scaled-rope)
   - [4.6 No Positional Embedding?!](#46-no-positional-embedding)
 - [X. 其他](#x-其他)
   - [X.1 Sinusoidal Positional Embedding真的能让网络得到相对位置关系吗？](#x1-sinusoidal-positional-embedding真的能让网络得到相对位置关系吗)
@@ -27,6 +32,9 @@
     - [问题 2：模型拿到的直接是旋转后的 k 和 v，Wq 和 Wk 会不会偷偷学成一个“反向旋转矩阵”，把位置信息抵消掉？](#问题-2模型拿到的直接是旋转后的-k-和-vwq-和-wk-会不会偷偷学成一个反向旋转矩阵把位置信息抵消掉)
     - [问题3：想通过loss倒逼模型学习位置是否需要额外的位置数据集](#问题3想通过loss倒逼模型学习位置是否需要额外的位置数据集)
   - [X.4 Rm q Rn k = q Rn-m k 为什么不用后者来计算RoPE的attn\_weight](#x4-rm-q-rn-k--q-rn-m-k-为什么不用后者来计算rope的attn_weight)
+  - [X.5 鉴别是否AI生成](#x5-鉴别是否ai生成)
+  - [X.6 插值Interpolation vs 外推Extrapolation](#x6-插值interpolation-vs-外推extrapolation)
+  - [X.7 傅里叶变换/频域/离散](#x7-傅里叶变换频域离散)
 
 
 以下内容来自: 
@@ -439,27 +447,151 @@ $$
 + ALiBi是保证距离越远，attn_weight越小，但是也有自己的问题
 
 ## 4.5 Train short, test long
-参考： [How LLMs Scaled from 512 to 2M Context: A Technical Deep Dive](https://amaarora.github.io/posts/2025-09-21-rope-context-extension.html)
 
-![](img/20261221151712.png)
+这里讲的比较简略，更详细的可以看：[How LLMs Scaled from 512 to 2M Context: A Technical Deep Dive](https://amaarora.github.io/posts/2025-09-21-rope-context-extension.html)
 
-![](img/20261221152942.png)
+### 4.5.1 基本概念和性能比较
+
+<img src="img/20261221151712.png" width="60%">
+
++ `Train short, test long`意思就是: **训练的时候用短的上下文长度，但是推理的时候可以推理很长~**
++ 这在实际应用的时候就很有帮助，
+  + 因为训练的时候，很长的`sequences`会对硬件要求很高，同时这样的语料也不好找
+  + 同时如果想用`agent`，就希望`transformer`永远运行下去，这就需要`context window`最好是无限大
+  + 那么除了硬件的限制，就是`position embed`限制上下文长度了
++ 所以有没有一种`position embedding`方式可以实现`Train short, test long`?
+
+<img src="img/20261221152942.png" width="60%">
 
 + [Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation](https://arxiv.org/abs/2108.12409)
++ 假设`Train`的序列长度是`N`, 但是推理的时候输入的长度直接是`LN`(即: `N`的`L`倍)
+  + 做法是: 直接把那个位置按照顺序，继续设置成`N+1`, `N+2`...
++ RoPE是否可以处理: 推理长度 超过 训练的最大长度 的情况呢？ 实测结果是不行
 
-![](img/20261221153032.png)
+<img src="img/20261223104200.png" width="80%">
 
++ 根据[Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation](https://arxiv.org/abs/2108.12409)中的实验
++ 左图实验：是在512的长度上训练的，横轴表示推理长度，可以看到：
+  + `Sinusoidal`在512长度之后直接崩溃了
+  + `Rotary`(即: `RoPE`)也就比`Sinusoidal`好一丢丢
+  + `T5(bias)`就是可学习的相对位置，也不太行
+  + 只有`ALiBi`可以承受在推理时，超过训练的长度的情况
++ 右图实验同理，不过是在1024的长度上训练的，结果也是类似的
+
+由于`ALiBi`没有什么可以改进/调整的空间，所以后续的研究都集中在了如何扩展RoPE使其可以`train short, test long`,就有了后来的`YaRn`等方案~
+
+---
+
+### 4.5.2 为什么RoPE不能train shot, test long
+
+这个标题其实不太合适，这个**原因不仅是`RoPE`的，也是`Sinusoidal`的**，毕竟这两个本质是一个东西~
+
+<img src="img/20261223141718.png" width="60%">
+
++ 简单图解的话，就是`RoPE`训练的时候只见过左边的旋转角度
++ 然后推理遇到右边这种没见过的旋转角度，就直接崩溃了~
++ 外推失败，没见过这种旋转角度/位置向量的周期模式
+
+---
+
+### 4.5.3  Position Interpolation, PI
+![](img/20261223141835.png)
+
+参考了：
++ arxiv：[Extending Context Window of Large Language Models via Positional Interpolation](https://arxiv.org/abs/2306.15595)
++ kaiokendev的github博客：[Extending Context is Hard…but not Impossible](https://kaiokendev.github.io/context#a-bigger-problem)
+  
+主要说明：
++ 由于`RoPE`不能直接外推，从`N`→`LN`
++ 因此不能通过外推的方式来进行，而需要通过插值的方式来进行，即：不`外推（Extrapolation）`，而是 `插值（Interpolation）`
++ 做法就是：
+  + 位置编号可以不是整数！
+  + 如果最大长度伸长`L`倍，则每个`position index`都乘上`1/L`
 + [Extending Context Window of Large Language Models via Positional Interpolation](https://arxiv.org/abs/2306.15595)
-+ [Extending Context is Hard…but not Impossible](https://kaiokendev.github.io/context#a-bigger-problem)
+  + 是Meta AI团队于2023年提出的一篇论文，
+  + 核心是 提出了位置插值（**Position Interpolation, PI**）方法‌，用于扩展基于RoPE的LLM（如LLaMA）的上下文窗口，最大可扩展至32768个token，且仅需不超过1000步微调。‌‌
++ 但是想要使用这种方法，还是需要对模型进行微调~（即：模型对于不是整数的pos仍然是不大好处理的~）
++ 论文里的图其实很清楚：
 
-![](img/20261221153152.png)
+  <img src="img/20261223135349.png" width="50%">
 
-![](img/20261221153207.png)
+---
+
+### 4.5.4 Frequency-Based Approach(高频和低频分开修改)
+
+<img src="img/20261223142223.png" width="60%">
+
++ 上面的`PI`方法对向量的所有维度进行的操作都是一样的，都是`1/L`这样改变旋转角度的，相当于是 $pos_{new} = f(L)*pos_{old}$
++ 那么是否可以对不同的维度进行不同的操作呢？
+  + 之前都是 `i=0`每次影响两个维度
+  + 那么可以考虑进行一个操作: $pos_{new} = f(L, i)*pos_{old}$ 使得在进行位置扩展的时候，不仅考虑上下文长度`N`的扩展倍数`L`, 同时考虑当前这个分量的维度`i`
++ 这就是`frequency-based approach`类的想法
++ 具体的设计原则：
+  + `i`比较小的地方，就是之前在`Sinusoidal`里比较高频的分量，对应秒针，大概6个`i`就一个周期。这种高频的分量，一般不进行改动~
+  + `i`比较大的地方，就是低频的分量，就需要压缩~(需要插值)
+
+Positional Interpolation (PI) 之后，针对 RoPE（旋转位置编码）长上下文扩展的重要演进
+1. **NTK-aware 缩放 (NTK-Aware Scaled RoPE)** 最初并非出自传统学术论文，而是由开源社区（Reddit r/LocalLLaMA 用户 bloc97 等）在 2023 年中提出的一种启发式方法，随后因其卓越的有效性被学术界广泛引用，并成为 YaRN 等后续论文的重要理论基线
+2. **YaRN** 是对早期“纯线性插值”（PI）和“纯外推”的巧妙折中与优化。它发现：模型对短距离依赖（高频维度）非常敏感，强行插值会破坏局部语义；而对长距离依赖（低频维度）则具有一定的外推容忍度。因此，YaRN 采用了混合策略
+
+<img src="img/20261223154604.png" width="60%">
+
++ 这里假设长度是`N=128`, 
+  + 那么当`i=0`的时候，可能已经转过好几个周期了，因为高频，所以模型学习的时候，这一圈全都学过了，无非是重复转几圈~
+  + 但是当`i=32`的时候，同样是 128 长度的向量，可能就只转了一个弧/扇形，所以一旦`N`变长，其他没学过的部分就会导致模型崩溃
+    + 所以需要对低频的部分的`N`进行压缩，把它压到模型已经学过的范围里/周期里
+  + 关于`N`，pos位置的绝对值，这个变量是如何在`RoPE`中发挥作用的，见下面公式（老师没有提前讲，所以这部分是混乱的~）
++ 这里注意：`Sinusoidal Positional Embedding`的公式，很明显，这里的计算公式$f(pos, i, d)$是和`pos`有关的
+  $$
+  \begin{aligned}
+  PE_{(pos, 2i)} &= \sin\left(\frac{pos}{10000^{2i/d_{\text{model}}}}\right) \\
+  PE_{(pos, 2i+1)} &= \cos\left(\frac{pos}{10000^{2i/d_{\text{model}}}}\right)
+  \end{aligned}
+  $$
++ 而`RoPE`的位置计算：
+  + $\theta_i = \frac{1}{10000^{2i/d}}$ （通常写为 $10000^{-2i/d}$），在 RoPE 中被称为**基础旋转频率**（Base Frequency）或**角度步长**
+  + RoPE 的核心操作是将位置 $pos$（或记为 $m$）的信息注入到向量中。对于位置 $m$ 的向量，它在第 $i$ 个二维平面上的**实际旋转角度**是：
+  $$ \phi = m \cdot \theta_i $$
+  + 也就是说，$\theta_i$ 只是决定了“每移动一个位置，向量旋转多少弧度”，而**最终旋转了多少，是由 $pos$ (即 $m$) 决定的**。$pos$ 越大，累积旋转的角度就越大。
+
+
+### 4.5.5 Frequency-Based Approach——NTK-Aware Scaled RoPE
+
+<img src="img/20261223154712.png" width="60%">
+
++ 基于上述`Frequency-Based Approach`的基本思想，就出现了`NTK-aware 缩放 (NTK-Aware Scaled RoPE)`方法
++ `NTK-aware 缩放 (NTK-Aware Scaled RoPE)`是由 由开源社区（Reddit r/LocalLLaMA 用户 bloc97 等）提出的一种优化方法
+  + <https://www.reddit.com/r/LocalLLaMA/comments/14lz7j5/ntkaware_scaled_rope_allows_llama_models_to_have/>
+  + 下面的左图就来自用户`bloc97`
++ 基本思想很简单，直接对每个`i`对应的分量乘上
+  $$f(L, i) = (\frac{1}{L})^{\frac{2i}{d-2}}$$
+  + `L`表示扩展原始训练的RoPE的最大长度`N`的倍数
+  + 当$i=0$的时候，高频分量部分相当于乘以 $1$， 相当于不变~
+  + 当$i=\frac{2}{d}-1$的时候( `i` 可以取的最大值)，低频分量部分相当于乘以 $\frac{1}{L}$, 就是原始的`PI`(Position Interpolation)用的公式了
++ 就满足了：
+  + 高频基本不变，低频部分
+
+---
+
+其他表示方式，NTK-aware Scaled RoPE 的一些术语：
+
+$$ \theta_i = m \cdot b^{-\frac{2i}{d}} $$
+- $m$ 是 token 的位置索引（如 0, 1, 2, ...）。
+- $b$ 就是 **`base`**（基础频率底数）。在 LLaMA 系列模型中，这个值默认被硬编码为 **10000**。
+  - 所谓的放大`base`, 就是上面的`LN`,把原始的最大长度放大`L`倍
+- $\omega_i = b^{-\frac{2i}{d}}$ 被称为该维度的**旋转频率**。   这里$i = 0,1,...,2/d$
+
+---
 
 ![](img/20261221153248.png)
-+ <https://www.reddit.com/r/LocalLLaMA/comments/14lz7j5/ntkaware_scaled_rope_allows_llama_models_to_have/>
+左半图：
++ 来自 <https://www.reddit.com/r/LocalLLaMA/comments/14lz7j5/ntkaware_scaled_rope_allows_llama_models_to_have/> 用户`bloc97`
++ 实验说明：
+  + 横轴是`perplexity`(PPL)
+
+右半图：
++ 图自：[Extending the Context of Pretrained LLMs by Dropping Their Positional Embeddings](https://arxiv.org/abs/2512.12167)
 + [YaRN: Efficient Context Window Extension of Large Language Models](https://arxiv.org/abs/2309.00071)
-+ [Extending the Context of Pretrained LLMs by Dropping Their Positional Embeddings](https://arxiv.org/abs/2512.12167)
 
 
 ![](img/20261221153348.png)
@@ -991,3 +1123,27 @@ q2_rot = q1 * sin_m + q2 * cos_m
 + 深度学习框架设计的核心哲学：**数学上的等价，绝不等于工程上的可行。**
 + **方法2（直接旋转相对位置）**：在数学公式上极其优美，直接表达了“相对位置”的物理意义。但在工程上，它破坏了矩阵结构，无法使用 GPU 加速，无法复用 KV Cache。
 + **方法1（分别旋转绝对位置）**：在数学上绕了个弯（通过 $R_m^T R_n$ 抵消绝对位置），但在工程上，它把**位置注入（旋转）** 和**注意力计算（内积）** 完美解耦了。
+
+## X.5 鉴别是否AI生成
++ 科普中国：[如何鉴别一句话是不是 AI 写的？有人给 AI 文字加了“水印”](https://mp.weixin.qq.com/s?__biz=MzA5NTk1MDMxMg==&mid=2653142968&idx=1&sn=8686cff872d0f2899b2b03eafa438a12&scene=27&chksm=048c70103a288c5c5049203ed098051c1a94bfb326c75e70405c8b785cff98c5c92a0e9d3185&scene=27)
++ 机器之心：[给ChatGPT打水印的人，是「统计学诺奖」得主苏炜杰](https://zhuanlan.zhihu.com/p/2090959080252821947)
+
+
+## X.6 插值Interpolation vs 外推Extrapolation
+
+<img src="img/20261223110051.png" width="40%">
+
+图自： [Interpolation and Extrapolation: ACT® Science Review](https://www.albert.io/blog/interpolation-and-extrapolation-act-science-review/)
++ `Interpolation` vs `Extrapolation`
++ 上图:
+  + 假设现有观测值是 蓝色圆点连成的曲线
+  + 插值(`Interpolation`)，就是在已有的样本中间插入，即图中绿色的圆点
+  + 外推(`Extrapolation`)，就是在观测值之外，预测新的趋势，即：图中红色虚线中红色的点
+  
+## X.7 傅里叶变换/频域/离散
+感觉这个傅里叶变换可以作为 RoPE的进一步优化方向，把那个破旋转角度改成实数？映射一下？
+参考：
++ [附录、DFT,DTFT,DFS,FT,FS-草稿](https://www.jianshu.com/p/d514dc331ca9?utm_campaign=maleskine&utm_content=note&utm_medium=seo_notes&utm_source=recommendation)
++ [一文读懂FS、FT、DTFT、DFT、FFT](https://zhuanlan.zhihu.com/p/632160038)
++ [【信号与系统|吴大正】5：离散信号的傅里叶变换](https://blog.csdn.net/kodoshinichi/article/details/120202860)
+

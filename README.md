@@ -8,6 +8,7 @@
   - [5. 面经/llm题库/优秀教程](#5-面经llm题库优秀教程)
   - [GPU问题](#gpu问题)
   - [Git push临时增大缓存区](#git-push临时增大缓存区)
+  - [Git删除个别文件](#git删除个别文件)
 
 # learnGPTfromScratch
 
@@ -167,3 +168,9 @@ git -c http.postBuffer=5242880 push
 # postBuffer单位是字节（bytes）
 # 5242880 是 50MB，不够可以设置更大
 ```
+
+
+## Git删除个别文件
+```bash
+git rm hylee_ml_2026-spring/md/img/20261221153207.png
+``
