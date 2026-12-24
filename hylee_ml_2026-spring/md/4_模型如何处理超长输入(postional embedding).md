@@ -18,6 +18,8 @@
     - [4.5.3  Position Interpolation, PI](#453--position-interpolation-pi)
     - [4.5.4 Frequency-Based Approach(高频和低频分开修改)](#454-frequency-based-approach高频和低频分开修改)
     - [4.5.5 Frequency-Based Approach——NTK-Aware Scaled RoPE](#455-frequency-based-approachntk-aware-scaled-rope)
+    - [4.5.6 Dynamic Scaling](#456-dynamic-scaling)
+    - [4.5.7 Frequency-Based+Dynamic](#457-frequency-baseddynamic)
   - [4.6 No Positional Embedding?!](#46-no-positional-embedding)
 - [X. 其他](#x-其他)
   - [X.1 Sinusoidal Positional Embedding真的能让网络得到相对位置关系吗？](#x1-sinusoidal-positional-embedding真的能让网络得到相对位置关系吗)
@@ -35,11 +37,15 @@
   - [X.5 鉴别是否AI生成](#x5-鉴别是否ai生成)
   - [X.6 插值Interpolation vs 外推Extrapolation](#x6-插值interpolation-vs-外推extrapolation)
   - [X.7 傅里叶变换/频域/离散](#x7-傅里叶变换频域离散)
+  - [X.8 Yarn的使用(Qwen3 vs Qwen4)](#x8-yarn的使用qwen3-vs-qwen4)
+    - [X.8.1 Qwen3.8](#x81-qwen38)
+    - [X.8.2 Qwen4](#x82-qwen4)
+  - [X.9 Dynamic Scaling的缺陷和改进](#x9-dynamic-scaling的缺陷和改进)
 
 
 以下内容来自: 
-+ [深入模型內部架構：模型如處理超長輸入](https://speech.ee.ntu.edu.tw/~hylee/ml/ml2026-course-data/pos.pdf)
-+ [如何让 Transformer 知道输入 Token 的顺序？Absolute、Relative、RoPE、到没有 Positional Embedding](https://www.bilibili.com/video/BV1iqVm68EwW/?spm_id_from=333.788.videopod.episodes&vd_source=1019ffdc843339404e9df6ae52ff9e77&p=11)
++ ppt的pdf文件：[深入模型內部架構：模型如處理超長輸入](https://speech.ee.ntu.edu.tw/~hylee/ml/ml2026-course-data/pos.pdf)
++ 视频: [如何让 Transformer 知道输入 Token 的顺序？Absolute、Relative、RoPE、到没有 Positional Embedding](https://www.bilibili.com/video/BV1iqVm68EwW/?spm_id_from=333.788.videopod.episodes&vd_source=1019ffdc843339404e9df6ae52ff9e77&p=11)
 
 
 # 4. 处理超长输入-positional embedding
@@ -53,6 +59,11 @@
 对于`self-attention`来说，如果把输入的位置交换了，对输出$o_D$也不会有任何影响
 + 比如把`A`和`C`顺序交换了
 + 不会影响权重计算(`qk`内积)，也不会影响softmax加权求和，也不会影响结果
++ 这里举得例子其实有问题，即便只考虑单层`self-attention`, 
+  + 对最后一个位置来说，前面的内容没有位置信息就是完全一样的
+  + 但是对于前面的位置，比如是$x_B$来说，位置不同，其得到的对应结果$o_B$就不同（从 `你打` 变成了 `我打`）
+
+进一步可以看：[4.6 No Positional Embedding?!](#46-no-positional-embedding)
 
 >[!TIP]
 > 所以真的需要位置信息吗？
@@ -588,29 +599,147 @@ $$ \theta_i = m \cdot b^{-\frac{2i}{d}} $$
 + 来自 <https://www.reddit.com/r/LocalLLaMA/comments/14lz7j5/ntkaware_scaled_rope_allows_llama_models_to_have/> 用户`bloc97`
 + 实验说明：
   + 横轴是`perplexity`(PPL)
+  + 这里实验用的是`LlaMA 7B 2048`模型，不进行训练，
+  + `scale=1`, 就是上面的`L=1`(其实就是原始的`RoPE`),可以看到，在上下文长度超过2048之后，灰色线，模型性能就下降了
+  + `scale=4`, 就是`PI 位置插值`的方法(`LN`中的`L=4`)， 但是不训练的话，可以看到，整体性能都变差了（原始PI论文中，是需要微调的）
+  + `α=8`，用这里的`NTK-Aware Scaled RoPE`的方法，同样不进行微调，**虽然在2048之后优于原始的`RoPE`, 但是在2048之前是比原始的`RoPE`要差的，所以最好还是微调一下~**
 
 右半图：
-+ 图自：[Extending the Context of Pretrained LLMs by Dropping Their Positional Embeddings](https://arxiv.org/abs/2512.12167)
 + [YaRN: Efficient Context Window Extension of Large Language Models](https://arxiv.org/abs/2309.00071)
++ 图自：[Extending the Context of Pretrained LLMs by Dropping Their Positional Embeddings](https://arxiv.org/abs/2512.12167)
+  + 这个文章使用的标记/公式:  define new RoPE frequencies $𝜔^′_𝑚 = 𝛾_𝑚𝜔_𝑚$ with `scaling factors`
+  $$
+  \gamma_m^{\text{PI}} = \frac{1}{s}, \quad \gamma_m^{\text{NTK}} = \left(\frac{1}{s}\right)^{\frac{2m}{d_k - 2}}, \quad \text{and} \quad \gamma_m^{\text{YaRN}} = (1 - \kappa_m)\frac{1}{s} + \kappa_m,
+  $$
+  + define the extension factor $𝑠 = 𝐶_{test}/𝐶_{train}$
+  + `PI`中，每个 $R(\omega_m) \in \mathbb{R}^{2 \times 2}$ 代表一个二维平面旋转矩阵，其旋转角度为 $\omega_m = b^{-2(m-1)/d_k}$。该矩阵作用于向量 $q_i$ 和 $k_j$ 中由第 $2m$ 和 $2m+1$ 维构成的子空间。其中，基数 $b$ 通常设定为 10,000。
+    + **$R(\omega_m)$**: 这是一个 $2 \times 2$ 的旋转矩阵，形式通常为 $\begin{pmatrix} \cos \omega_m & -\sin \omega_m \\ \sin \omega_m & \cos \omega_m \end{pmatrix}$。
+    + **$\omega_m$**: 这是旋转的频率（或基础角度）。公式 $b^{-2(m-1)/d_k}$ 表明频率随着维度索引 $m$ 的增加而呈指数级衰减（波长变长）。
+    + **$b=10,000$**: 这是 RoPE 论文中设定的标准基数（base），用于控制频率的衰减速度。
++ 原始的`RoPE`中，
+  + $\omega_m = θ_i = 10000^{-2(i−1)/d}, i ∈ [1, 2, ..., d/2]$
++ 横轴表示原始的RoPE频率，指的是位置向量里的高频(靠前的位置分量)/低频(靠后的位置分量)
++ 纵轴表示缩放比例，在`LN`的`L=2`的情况下, $\omega_m = 10000^{-2(i−1)/d}$, 所以`original RoPE frequency`, 即：$\omega_m = 10^{4 \times {-2(i-1)/d_k}}$
++ `L=2`,
++ 对于`PI`来说，执行的操作就是: 每个`position index`都乘上`1/L`,也就是每个频率都缩小 0.5倍，对应上图的青色线
++ 对于`RoPE-NTK`来说，执行的操作就是: $f(L, i) = (\frac{1}{L})^{\frac{2i}{d-2}}, i = 0,1,...,2/d-1$, 用这个乘以原始的$\omega_m$
+  + 所以可以看到，对于 `i=0`(横轴$10^0$)的地方，缩放是1，即: $\frac{1}{2}^0$
+  + 对于$\omega_m = 10^{-1}$, 即$10^{4 \times {-2(i-1)/d_k}} =10^{-8(i-1)/d_k}, → -8(i-1)/d_k = -1$ → $i = \frac{d_k}{8}+1$，也勉强还是算高频部分，整个位置向量分量的八分位数~
+    + 代入$f(L, i) = (\frac{1}{L})^{\frac{2i}{d-2}}, i = 0,1,...,2/d-1$，可得: $\frac{1}{2}^{\frac{\frac{1}{4}d_k +2}{d_k-2}} ≈ \frac{1}{2}^\frac{1}{4}$
+    ```bash
+      In [1]: 0.5**0.25
+      Out[1]: 0.8408964152537145
+    ```
+    + 和上图横轴为 $10^{-1}$得到的缩放因子的结果是类似的
+  + 类似的，对于$\omega_m = 10^{-4}$,代入可得$i = \frac{d_k}{2}+1$，代入缩放公式可得$f(L, i) = (\frac{1}{L})^{\frac{2i}{d-2}} =(\frac{1}{2})^{\frac{d_k +2}{d_k-2}}≈ \frac{1}{2}$ = 0.5, 和上图横轴为 $10^{-4}$得到的缩放因子的结果是类似的
+  + 没仔细看论文里$d_k$的取值，所以近似了一下~
++ 老师没讲`YaRn`，所以这个曲线暂时不看~
 
+---
+
+### 4.5.6 Dynamic Scaling
 
 ![](img/20261221153348.png)
+左半图：
 + <https://www.reddit.com/r/LocalLLaMA/comments/14mrgpr/dynamically_scaled_rope_further_increases/>
++ 之前的那些 位置插值 的方法(`PI`/`NTK-aware`/`Yarn`)带来的问题是： 
+  + 可以解析长文本，达到`Train short, test Long`的效果，
+  + 但是会导致短文本上的效果变差~
++ 所以可以看到: [X.8 Yarn的使用(Qwen3 vs Qwen4)](#x8-yarn的使用qwen3-vs-qwen4)里，`Qwen3`还支持`Yarn`, 到了`Qwen4`就变成了原生支持百万长度的上下文了~
 
-![](img/20261221153518.png)
+右半图：
++ `Dynamic Scaling`的意思就是：如果没有超过原始训练的窗口长度，就用原始的，超过了，再用`Frequency-Based Approach`类的方法去插值处理
++ 有很多做法：
+  + 左半边，直接超过了就全部位置都进行`RoPE Scaling`
+  + 右半边，超过某个阈值之后，一部分位置进行`RoPE Scaling`
+  + 还有很多其他设计方式，但是都有统一的问题。。。
++ 直觉上来说， `Dynamic Scaling`就应该是这样做的，超出了再插值，不超出就用原始的，这样肯定是效果最好的
++ 但是实际上，`Dynamic Scaling`会破坏`kv-cache`， 所以实际上不太好操作~
+  + 举个例子，比如：在一长串对话的开始，还位于`N`的范围里，那肯定就是不用`RoPE Scaling`，一般都是存储旋转后的`kv`
+  + 聊着聊着，历史对话导致对话长度超过了`N`, 那就需要进行插值，不管是全部插，还是一部分超过某个部分后一部分插值
+  + 都会导致原先`N`里的内容的存储的`kv`发生变化，反而会导致计算变慢，影响速度优化~
++ 所以从优化角度讲，确实不建议使用
++ 改进/工业界使用详见: [X.9 Dynamic Scaling的缺陷和改进](#x9-dynamic-scaling的缺陷和改进)
 
-![](img/20261221153533.png)
+### 4.5.7 Frequency-Based+Dynamic
+
+![](img/20261224150421.png)
++ `Dynamic Sampling`的来源也是`reddit`: <https://www.reddit.com/r/LocalLLaMA/comments/14mrgpr/dynamically_scaled_rope_further_increases/>
++ 关于`Dynamic Sampling`的效果，如上图所示
+  + 很明显，原始的RoPE，带有`ntk`的`RoPE`都在长度超过一部分之后直接起飞了
+  + 而`Dynamic Sampling`不仅保证了 2048前效果和原始的`RoPE`一致，超出2048的部分，性能离谱的没那么快~
+  + `dynamic linear`表示`Dynamic Sampling`+`PI`, 就是N以内原始，N以外再插值
+  + `dynamic ntk`表示`Dynamic Sampling`+`NTK`, 也是N以内原始，N以外再用分频率插值的办法
++ 其实就是 `Dynamic Sampling`的方法结合`Frequency-Based`的方法
+
+---
+
+![](img/20261224150513.png)
+左半图：
++ PPT的标题动态的英语拼写错误~
++ `Dynamic Sampling`的方法结合`Frequency-Based`存在一个问题， `Dynamic Sampling`该从输入长度的哪里开始介入呢？？？
 + [LongRoPE: Extending LLM Context Window Beyond 2 Million Tokens](https://arxiv.org/abs/2402.13753)
++ 所以`LongRoPE`使用了`evolutionary search`进化搜索，搜出来一个策略~
+
+右半图：
++ [LongRoPE: Extending LLM Context Window Beyond 2 Million Tokens](https://arxiv.org/abs/2402.13753)
++ 实验结果发现用了这个方法之后，上下文可以扩展到 200万的级别
++ 这个论文有点复杂，先微调了一次，然后延长了两次~
 
 
 ## 4.6 No Positional Embedding?!
 
 ![](img/20261221153610.png)
++ `self-attention`真的没有位置吗？
++ 之前在[4.1 为什么需要位置信息(原始的self-attention没有位置信息？)](#41-为什么需要位置信息原始的self-attention没有位置信息)中其实只考虑了第一个`self-attention`层的位置情况，但是如果考虑多层，情况就会有所不同
++ 考虑到`Transformer`中用的`self-attention`是`causal attention`(`casual`： 休闲的)，即：每个`q`只能看见它前面的`k`
+
+左半图：
++ 就是之前在[4.1 为什么需要位置信息(原始的self-attention没有位置信息？)](#41-为什么需要位置信息原始的self-attention没有位置信息)中说的
+  + 但是实际上，除了$o_D$之外，对于$o_A, o_B, o_C$，如果交换A和C的顺序，就算没有位置信息$o_A, o_B$也不同，因为包含的内容不同
+  + 假设  猫吃鱼吗 分别对应ABCD
+
+右半图：
++ 这里老师给的例子其实不大好，
++ 本意是想表明，第一层`self-attention`里会**存在受位置影响$o_A, o_B$，也存在不受位置影响的$o_C, o_D$**
+  + `受位置影响`,即：交换顺序后，`o`的值会不同
+  + `不受位置影响`,即：交换顺序后，`o`的值不会不同
++ 但是这种差异会在之后的层中慢慢变化
+  + 比如这里： 
+    + 第一层：是第1和第2个位置(从0开始)会因为位置变化不同，第3和第4个位置不会因为位置变化不同
+    + 那么到了第二层，
+      + 第二层的第1和第2个位置依然保持因为位置变化不同(因为上一层的输入本来就同)，
+      + 而第3和第4个位置受到 第一次输入的第1和第2个位置的不同，所以也变的不同了
+      + 至此，四个位置都会因为 输入顺序 不同，产生值的差异~
++ 所以其实哪怕没有`pos embed`,其实`transformer`网络内部只要足够深，也是可以分辨出输入顺序/位置信息的
+
+---
 
 ![](img/20261221153626.png)
+左半图：
 + [The Impact of Positional Encoding on Length Generalization in Transformers](https://arxiv.org/abs/2305.19466)
-+ [Extending the Context of Pretrained LLMs by Dropping Their Positional Embeddings](https://arxiv.org/abs/2512.12167)
+  + 这是个23年时候的文章，也比较老了
+  + 这个比较图里，
+    + 绿色的`Absolute Position Embedding`就是之前的`Sinusoidal Positional Embedding`,其他的也基本都见过
+    + 横轴表示测试的上下文长度，这里比较短，基本都是40以内
+    + 纵轴表示准确率，越高越好
+    + 在多个下游任务上进行了微调，可以看到，大部分任务上，`NoPE`都是最好的
 
+右半图：
++ 如果说`NoPE`表现还比有`PE`的好，那为什么现在大部分的LLM都加了`PE`呢
++ 2025年12月的这个文章对此进行了一些讨论：
+  + [Extending the Context of Pretrained LLMs by Dropping Their Positional Embeddings](https://arxiv.org/abs/2512.12167)
+  + 这个文章就是上面`PI, RoPE-NTK, YaRN`三者比较，我根据$\omega_m$计算缩放因子的那个ppt的文章
++ 两个图都是训练期间的loss图
+  + 第一个图可以看出，`NoPE`其实是在训练期间就不如`RoPE`的，所以需要`positional embedding`是因为训练的时候需要
+  + 那能不能训练的时候先把`positional embedding`加上，然后训练后期再去掉？从第二个图可以看出，可以这样，虽然loss会在去掉`pos embed`的那会短暂上升，但是训练了一会就可以回到和`RoPE`一样的loss了，这就是文章提出的`DroPE`
+  + 所以这点说明: **模型确实是可以没有位置信息的，但是有了位置信息可以帮助模型训练！**
+
+---
+
+<img src="img/20261224161401.png" width="50%">
+
++ 最后实验结果发现，按照上面`DroPE`的方法，在`Train short, test long`上的效果是要优于`RoPE + Yarn`的
 
 # X. 其他
 ## X.1 Sinusoidal Positional Embedding真的能让网络得到相对位置关系吗？
@@ -1147,3 +1276,77 @@ q2_rot = q1 * sin_m + q2 * cos_m
 + [一文读懂FS、FT、DTFT、DFT、FFT](https://zhuanlan.zhihu.com/p/632160038)
 + [【信号与系统|吴大正】5：离散信号的傅里叶变换](https://blog.csdn.net/kodoshinichi/article/details/120202860)
 
+## X.8 Yarn的使用(Qwen3 vs Qwen4)
+### X.8.1 Qwen3.8
+2026年8月3日发布的: [Qwen/Qwen3.8-27B](https://modelscope.cn/models/Qwen/Qwen3.8-27B)
++ **Processing Ultra-Long Texts**: Qwen3.8-27B natively supports context lengths of up to 262,144 tokens. For long-horizon tasks where the total length (including both input and output) exceeds this limit, we recommend using RoPE scaling techniques to handle long texts effectively, e.g., YaRN.
++ `Qwen3.8-27B`原生支持的长度是 256k(262,144), 如果想要更长的上下文，可以使用`RoPE scaling`类的技术，比如: `YaRN`
++ 需要
+  1. 修改模型配置文件
+      ```bash
+        {
+          "mrope_interleaved": true,
+          "mrope_section": [
+              11,
+              11,
+              10
+          ],
+          "rope_type": "yarn",
+          "rope_theta": 10000000,
+          "partial_rotary_factor": 0.25,
+          "factor": 4.0,
+          "original_max_position_embeddings": 262144,
+      }
+      # "factor": 4.0, 所以可以扩展的最大长度是 从 256k → 1024k
+      ```
+  2. 用vllm框架或者sglang等框架, [vllm: Home->User Guide->Features->Context Extension](https://docs.vllm.ai/en/stable/features/context_extension/)
+    ```bash
+      VLLM_USE_MODELSCOPE=true VLLM_ALLOW_LONG_MAX_MODEL_LEN=1 vllm serve ... --hf-overrides '{"text_config": {"rope_parameters": {"mrope_interleaved": true, "mrope_section": [11, 11, 10], "rope_type": "yarn", "rope_theta": 10000000, "partial_rotary_factor": 0.25, "factor": 4.0, "original_max_position_embeddings": 262144}}}' --max-model-len 1000000  
+    ```
+
+### X.8.2 Qwen4
+2026年12月4日，[Qwen/Qwen4-35B-A3B](https://modelscope.cn/models/Qwen/Qwen4-35B-A3B)开源了
++ 这个模型没有用到`Yarn`类的技术
++ `Context Length`: 1,048,576 natively. 原生支持的上下文长度就是: 1024k, 百万上下文
+  ```bash
+    In [1]: 1048576/1024
+    Out[1]: 1024.0
+  ```
+
+## X.9 Dynamic Scaling的缺陷和改进
+
+`Dynamic Scaling`（特别是 Dynamic NTK 等动态插值方法）在实际大模型部署（如 vLLM、TensorRT-LLM 等推理框架）中的致命痛点：**KV-cache 失效导致的计算回退**。
+1. 数学本质：全局频率基底的改变导致历史 Cache 失效
+   + RoPE（旋转位置编码）的核心是通过旋转矩阵将位置信息注入到 Query ($Q$) 和 Key ($K$) 中。旋转的角度取决于位置索引 $m$ 和**全局频率基底 $b$**（通常 $b=10000$）。
+   + 在 `Dynamic NTK` 中，当当前序列长度 $L$ 超过预训练长度 $N$ 时，模型会动态放大频率基底（例如 $b' = b \cdot (L/N)^{d/(d-2)}$）。
+     - **关键点**：这个基底 $b$ 的改变是**全局性**的。它不仅改变了新 token 的旋转角度，也改变了**所有历史 token** 的旋转角度。
+     - **结果**：原本缓存在显存中的历史 $K$ 向量（已经应用了旧基底 $b$ 的旋转），在数学上不再与新的 $Q$ 向量（应用了新基底 $b'$）兼容。原有的 KV-cache 彻底失效（即“被破坏”）。
+2. 性能灾难：从 $O(1)$ 退化为 $O(N)$
+   + 在正常的自回归推理（Decode 阶段）中，每生成一个 token，计算量是 $O(1)$ 的（只需计算新 token 的 QKV，并与历史 KV-cache 做注意力）。
+   + 但是，一旦对话长度突破阈值 $N$ 触发了 Dynamic Scaling：
+     - 系统无法继续使用旧的 KV-cache。
+     - 必须将**整个历史上下文**（包括之前已经算过的几千上万个 token）重新进行 Prefill（预填充），重新计算所有位置的 Q、K、V 并应用新的旋转角度。
+     - **用户体验**：模型在生成到第 $N$ 个 token 时，会突然发生严重的“卡顿”（延迟激增），因为计算量瞬间从单步计算变成了全量重算。这在追求低延迟的线上服务中是不可接受的。
+
+
+**工业界如何解决这个问题**
+1. 采用 Static Scaling（静态缩放）/ YaRN, 这是目前最主流的工业界做法。
+   - **做法**：在模型部署或微调阶段，**直接固定**一个较大的目标长度（比如 32K 或 128K），并计算出对应的固定缩放比例（如使用 YaRN 算法）。在整个推理过程中，无论输入是 10 个 token 还是 30000 个 token，**始终使用这个固定的缩放比例**。
+   - **优点**：KV-cache 从头到尾是稳定的，绝对不会失效，推理速度平滑。
+   - **代价**：在极短文本（如 1K 以内）时，由于强行使用了为长文本设计的频率基底，可能会导致微小的精度下降（但现代模型如 `Qwen2.5` 通过 `n-gram` 等技术已极大缓解了这个问题）。
+2. 直接修改 RoPE 频率参数（如 Llama 3 的做法）
+   - **做法**：Llama 3 在预训练时，直接将 RoPE 的 $\theta$ 参数从 $10,000$ 修改为 $500,000$。这相当于在模型底层直接“拓宽”了位置编码的周期。
+   - **优点**：原生支持 8K/128K，完全不需要任何 Scaling 插值操作，KV-cache 绝对纯净、稳定。
+3. 架构层面的限制：滑动窗口注意力 (Sliding Window Attention)
+   - **做法**：如 Mistral 模型，不追求无限长的全局注意力，而是限制 KV-cache 的最大长度（例如只保留最近 4096 个 token 的 KV）。
+   - **优点**：彻底解决了 KV-cache 无限增长导致的显存爆炸和计算变慢问题，虽然牺牲了极长距离的全局记忆，但换来了极致的推理速度和稳定性。
+
+**总结**：
+
+Dynamic Scaling 的真正定位
+- **学术与评测利器**：`Dynamic Scaling`（如 Dynamic NTK）非常适合用于**离线测试**。比如想测试一个只训练了 4K 的模型在 32K 的“大海捞针（Needle In A Haystack）”任务中表现如何，用 Dynamic Scaling 可以“强行”让模型看到长文本，而不需要花钱去重新微调模型。
+- **工程部署毒药**：在**线上推理服务、高并发 API、实时对话**等对延迟和吞吐量要求极高的场景下，Dynamic Scaling 导致的 KV-cache 失效和重算惩罚是灾难性的。
+
+**结论**：从系统优化和工程落地的角度讲，**确实不建议在生产环境中使用 Dynamic Scaling**。
+
+现代大模型的长文本能力，都是通过 **Static Scaling (YaRN)** 或 **预训练阶段直接调整 RoPE 频率** 来实现的。

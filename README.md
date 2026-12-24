@@ -172,5 +172,5 @@ git -c http.postBuffer=5242880 push
 
 ## Git删除个别文件
 ```bash
-git rm hylee_ml_2026-spring/md/img/20261221153207.png
+git rm hylee_ml_2026-spring/md/img/20261221153533.png
 ``

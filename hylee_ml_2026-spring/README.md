@@ -28,12 +28,16 @@
 
 记录里使用`Caution`来标注一些疑问，思考/可能的创新/改进方向
 
-|课程|时间|主要内容|
-|---|---|---|
-|以 OpenClaw 為例介紹 AI Agent 的運作原理| 2026.11.30~12.2| - 企微/workbuddy/OpenClaw等的Skill<br/>- Context Engineering上下文工程<br/>- Cron Job排班和心跳机制<br/>- DeepWiki.com和Zread.ai|
-|AI Agent(1/3)	Context Engineering 基本概念解說|2026.12.3~12.7| `Context Engineering`基本概念解说和各种演进变体|
-|AI Agent(2/3)	AI Agent 之間可以有什麼樣的互動| 2026.12.7~12.7| AI Agent之间的互动~娱乐性比较强|
-|AI Agent(3/3) 對於工作帶來的衝擊 - 以學術研究為例|2026.12.8~12.8|AI Agent的科研全流程，从idea到review|
-|加快語言模型生成速度 (1/2)：Flash Attention|2026.12.11~12.14|
-|加快語言模型生成速度 (2/2)：KV Cache|2026.12.14~12.18|- **prefill和decode过程详解**<br/>- 为什么只有kv cache，没有q cache<br/>- transformer版本代码冗余<br/>- 单独把网页中某个选中的元素放在一个新页面上|
-|深入模型內部架構：模型如何處理超長輸入(Positional Embedding)|2026.12.18~|- Sinusoidal Positional Embedding建模相对位置关系的有效性<br/>- 为什么是两维旋转，而不是整个向量一起旋转?<br/>- 为什么二维中多个旋转矩阵相乘等于角度相加<br/>- 位置推理，顺序感知... <br/>- rope实操(RoPE不保证相对距离越远，注意力权重越小)  |
+|md序号|课程|时间|主要内容|
+|---|---|---|---|
+|1|以 OpenClaw 為例介紹 AI Agent 的運作原理| 2026.11.30~12.2| - 企微/workbuddy/OpenClaw等的Skill<br/>- Context Engineering上下文工程<br/>- Cron Job排班和心跳机制<br/>- DeepWiki.com和Zread.ai|
+|2-1|AI Agent(1/3)	Context Engineering 基本概念解說|2026.12.3~12.7| `Context Engineering`基本概念解说和各种演进变体|
+|2-2|AI Agent(2/3)	AI Agent 之間可以有什麼樣的互動| 2026.12.7~12.7| AI Agent之间的互动~娱乐性比较强|
+|2-3|AI Agent(3/3) 對於工作帶來的衝擊 - 以學術研究為例|2026.12.8~12.8|AI Agent的科研全流程，从idea到review|
+|3|加快語言模型生成速度 (1/2)：Flash Attention|2026.12.11~12.14|
+|3|加快語言模型生成速度 (2/2)：KV Cache|2026.12.14~12.18|- **prefill和decode过程详解**<br/>- 为什么只有kv cache，没有q cache<br/>- transformer版本代码冗余<br/>- 单独把网页中某个选中的元素放在一个新页面上|
+|4|深入模型內部架構：模型如何處理超長輸入(Positional Embedding)|2026.12.18~ 12.24|- Sinusoidal Positional Embedding建模相对位置关系的有效性<br/>- 为什么是两维旋转，而不是整个向量一起旋转?<br/>- 为什么二维中多个旋转矩阵相乘等于角度相加<br/>- 位置推理，顺序感知... <br/>- rope实操(RoPE不保证相对距离越远，注意力权重越小)  |
+|5|如何教育模型 - Harness Engineering|2026.12.24~|
+|5|如何教育模型 - Self-Correction|
+|6|模型的自我成長 - 1 Self-Improving|
+|6|模型的自我成長 - 2	Self-Improving|
