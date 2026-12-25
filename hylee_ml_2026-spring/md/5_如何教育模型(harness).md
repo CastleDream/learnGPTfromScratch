@@ -7,8 +7,8 @@
     - [5.2.3 强化AI Agent](#523-强化ai-agent)
   - [5.3 prompt vs context vs harness engineering](#53-prompt-vs-context-vs-harness-engineering)
   - [5.4 harness engineering的一些基本方法](#54-harness-engineering的一些基本方法)
-    - [5.4.1 人类语言控制认知框架(无感更换harness工具, agents.md文件真的有用吗？)](#541-人类语言控制认知框架无感更换harness工具-agentsmd文件真的有用吗)
-    - [5.4.2 工具控制能力边界](#542-工具控制能力边界)
+    - [5.4.1 人类语言控制认知框架(怎么换harness工具?agents.md文件有用吗?agents.md该如何写?)](#541-人类语言控制认知框架怎么换harness工具agentsmd文件有用吗agentsmd该如何写)
+    - [5.4.2 工具控制能力边界(什么样的工具LLM更适合)](#542-工具控制能力边界什么样的工具llm更适合)
 
 
 以下内容来自: 
@@ -168,7 +168,7 @@ Harness(直译是: 马具，也可以翻译成 驾驭) Engineering， 驾驭工�
 
 `harness engineering`依然是一个正在发展的领域，所以不局限于这些内容，还有其他很多的方法
 
-### 5.4.1 人类语言控制认知框架(无感更换harness工具, agents.md文件真的有用吗？)
+### 5.4.1 人类语言控制认知框架(怎么换harness工具?agents.md文件有用吗?agents.md该如何写?)
 
 <img src="img/20261225141252.png" width="60%">
 
@@ -283,8 +283,46 @@ Harness(直译是: 马具，也可以翻译成 驾驭) Engineering， 驾驭工�
   + 即：**Agent 工程的核心不是写 prompt，而是设计环境和反馈回路**
 
 
-### 5.4.2 工具控制能力边界
+### 5.4.2 工具控制能力边界(什么样的工具LLM更适合)
 
 ![](img/20261225141757.png)
+左半图：
++ 同样作为办公助手，虽然说`OpenClaw`和`Cowork`可以通过修改`AGENTS.md`这类文件达到快速迁移，但是还是会有点水土不符
++ `OpenClaw`是运行在本地的，所以权限很高，想干嘛干嘛
++ 但是`Cowork`是运行在云端的沙盒，所以需要挂载才能看到本地电脑的内容，而这种行为需要权限同意
+  + 每次都会请求权限，这个请求权限的行为不是来自`LLM`
+  + 而是来自`Harness`，是个写死的流程控制
++ 所以由于沙盒的限制，`Cowork`的自由度要远低于`OpenClaw`， 有些`OpenClaw`可以做的事情，`Cowork`就做不了，比如：操作浏览器上传youtube视频~
+
+右半图：
++ 由于`harness`限制了使用的工具，那么毫无疑问也会影响到模型的能力
++ 2024年5月6日的论文：[SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering](https://arxiv.org/abs/2405.15793)
+  + 由于时间还比较早，还没有`harness engineering`这个说法，这里的`Agent-Computer Interfaces(ACI)`其实指的就是现在的`harness engineering`
++ 论文的结论是： 
+  1. 给模型不同的工具，会大幅影响模型的能力
+  2. 适合人类的工具，不一定适合模型
++ 上图以`搜索`来举例：
+  + `No Search`表示不给模型提供搜索工具，默认只能靠linux原生的`ls + cd`这类命令来搜，可能效率就会比较低
+  + `Iterative Search`表示给模型提供了一个类似于人类搜索的搜索工具，需要点下一页才能看到接下来的内容，类似google和百度，下一页下一页那种
+  + `Summarized Search`给模型提供一个带有摘要能力的搜索工具，不直接给模型看搜寻的内容，而是说找到了哪些相关的档案，需要进一步点到对应链接才可以拿到原始的一手信息
++ 结果发现：
+  + 有摘要的，模型表现最好
+  + 像人类那种需要通过交互才下一页的，结果最烂，还不如不给工具。 → **LLM不完全match人类的习惯**
+
+---
+
+<img src="img/20261225164155.png" width="60%">
+
++ 这个文章还有另一组实验，是关于`编辑修改`的
++ 实验设置类似：
+  + `No edit`,不提供额外的编辑工具，只依赖原始的linux自带的`cat`等工具进行修改
+  + `edit w/o Linting`(without Linting, 没有语法检查), 这个工具是模型可以指定修改哪些行(第几行到第几行)，但是发现有了这个工具模型会更容易犯错
+    + 因为看不到完整的内容，所以可能就改了之前就存在的下一行
+    + 比如上图的例子，读取 1055:1059行，新插入1060行是个`}`，和修改前就有的`}`直接重复了
+  + `edit w/Linting`(with Linting,有语法检查), 这个工具是带有语法检查的可以修改指定x行~x行的编辑工具， 语法检查错误的话可以重新改
++ 结果：
+  + 带有语法检查的编辑工具，得分最高，符合直觉~
 
 
+
+<https://justin.poehnelt.com/posts/rewrite-your-cli-for-ai-agents/>
