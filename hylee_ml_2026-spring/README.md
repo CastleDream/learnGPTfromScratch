@@ -37,7 +37,7 @@
 |3|加快語言模型生成速度 (1/2)：Flash Attention|2026.12.11~12.14|
 |3|加快語言模型生成速度 (2/2)：KV Cache|2026.12.14~12.18|- **prefill和decode过程详解**<br/>- 为什么只有kv cache，没有q cache<br/>- transformer版本代码冗余<br/>- 单独把网页中某个选中的元素放在一个新页面上|
 |4|深入模型內部架構：模型如何處理超長輸入(Positional Embedding)|2026.12.18~ 12.24|- Sinusoidal Positional Embedding建模相对位置关系的有效性<br/>- 为什么是两维旋转，而不是整个向量一起旋转?<br/>- 为什么二维中多个旋转矩阵相乘等于角度相加<br/>- 位置推理，顺序感知... <br/>- rope实操(RoPE不保证相对距离越远，注意力权重越小)  |
-|5|如何教育模型 - Harness Engineering|2026.12.24~|
+|5|如何教育模型 - Harness Engineering|2026.12.24~|- Code2Video类的研究<br/>- Harness系统里的`Agents.md`怎么写<br/>- 为AI Agent创建适配的CLI<br/>-
 |5|如何教育模型 - Self-Correction|
 |6|模型的自我成長 - 1 Self-Improving|
 |6|模型的自我成長 - 2	Self-Improving|

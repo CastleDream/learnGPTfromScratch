@@ -8,7 +8,13 @@
   - [5.3 prompt vs context vs harness engineering](#53-prompt-vs-context-vs-harness-engineering)
   - [5.4 harness engineering的一些基本方法](#54-harness-engineering的一些基本方法)
     - [5.4.1 人类语言控制认知框架(怎么换harness工具?agents.md文件有用吗?agents.md该如何写?)](#541-人类语言控制认知框架怎么换harness工具agentsmd文件有用吗agentsmd该如何写)
-    - [5.4.2 工具控制能力边界(什么样的工具LLM更适合)](#542-工具控制能力边界什么样的工具llm更适合)
+    - [5.4.2 工具控制能力边界(什么样的工具更适合给LLM用)](#542-工具控制能力边界什么样的工具更适合给llm用)
+    - [5.4.3 工具控制能力边界(修改CLI适配AI Agents)](#543-工具控制能力边界修改cli适配ai-agents)
+    - [5.4.4 用工作流程来控制行为——规划/生成/评估](#544-用工作流程来控制行为规划生成评估)
+    - [5.4.5 用工作流程来控制行为——Feedback在流程中的作用](#545-用工作流程来控制行为feedback在流程中的作用)
+  - [5.5 猜测-过度责备AI Agent可能有害？](#55-猜测-过度责备ai-agent可能有害)
+- [X. 其他](#x-其他)
+  - [X.1 Code2Video类的研究](#x1-code2video类的研究)
 
 
 以下内容来自: 
@@ -283,7 +289,7 @@ Harness(直译是: 马具，也可以翻译成 驾驭) Engineering， 驾驭工�
   + 即：**Agent 工程的核心不是写 prompt，而是设计环境和反馈回路**
 
 
-### 5.4.2 工具控制能力边界(什么样的工具LLM更适合)
+### 5.4.2 工具控制能力边界(什么样的工具更适合给LLM用)
 
 ![](img/20261225141757.png)
 左半图：
@@ -311,6 +317,8 @@ Harness(直译是: 马具，也可以翻译成 驾驭) Engineering， 驾驭工�
 
 ---
 
+### 5.4.3 工具控制能力边界(修改CLI适配AI Agents)
+
 <img src="img/20261225164155.png" width="60%">
 
 + 这个文章还有另一组实验，是关于`编辑修改`的
@@ -323,6 +331,298 @@ Harness(直译是: 马具，也可以翻译成 驾驭) Engineering， 驾驭工�
 + 结果：
   + 带有语法检查的编辑工具，得分最高，符合直觉~
 
+----
+
+<img src="img/20261228091441.png" width="56%">
+
+根据2026年3月4日的一个博客： [You Need to Rewrite Your CLI for AI Agents](https://justin.poehnelt.com/posts/rewrite-your-cli-for-ai-agents/)
++ 所以以后很多内容都不是为人写的，而是为`AI Agent`写的
++ 例如：
+  + 人类喜欢GUI图形界面，但是`AI Agent`就不喜欢页面，按钮这些内容；`AI Agents`喜欢的是`CLI`纯命令行工具(还是喜欢文本~)
+  + 但是人类习惯的`CLI`和`AI Agents`习惯的`CLI`也不同，因此上面这个链接就是一个谷歌工程师对`AI Agents`进行适配改写了`CLI`
++ 上文：
+  + I built a CLI for Google Workspace — agents first. Not “built a CLI, then noticed agents were using it.” From Day One, the design assumptions were shaped by the fact that AI agents would be the primary consumers of every command, every flag, and every byte of output.
+  + CLIs are increasingly the lowest-friction interface for AI agents to reach external systems. Agents don’t need GUIs. They need deterministic, machine-readable output, self-describing schemas they can introspect at runtime, and safety rails against their own hallucinations.
++ 翻译：
+  + 我为 Google Workspace 开发了一个命令行工具（CLI）——它是“智能体（Agent）优先”的。绝不是“先开发了 CLI，后来才发现有智能体在使用它”。从第一天起，我的+ 设计前提就建立在一个事实上：AI 智能体将是每一条命令、每一个参数（flag）以及每一字节输出的主要使用者。命令行工具正日益成为 AI 智能体连接外部系统时阻力最小的接口。**智能体不需要图形用户界面（GUI）。它们需要的是确定性的、机器可读的输出，能够在运行时进行自我检查的自描述模式（schema），以及防止其自身产生幻觉的安全护栏**。
+
+重点内容：
+1. **核心设计理念：Agent First**
+   + AI 智能体不需要人类喜欢的交互式菜单、彩色表格或扁平化的参数（如 `--title "xxx"`）。
+   + 它们需要的是**确定性的 JSON 输出**、**可在运行时查询的 Schema**，以及**防止其自身幻觉产生错误输入的安全护栏**。
+2. 为 Agent 优化 CLI 的 7 个关键模式
+   + **支持原始 JSON 载荷 (Raw JSON payloads)**：人类喜欢简单的 flag，但无法表达复杂的嵌套 API 对象。CLI 应支持直接传递完整的 JSON 结构（如 `--json '{...}'`），同时保留人类友好的 flag 作为补充。
+   + **运行时 Schema 内省 (Runtime schema introspection)**：将静态 API 文档塞入 System Prompt 会浪费 Token 且容易过时。CLI 应提供 `schema` 命令，让 Agent 在运行时按需获取参数、请求体和权限要求。
+   + **上下文窗口纪律 (Context window discipline)**：API 返回的庞大 JSON 会迅速耗尽 Agent 的上下文窗口。必须支持**字段掩码（Field masks，如 `--fields "id,name"`）** 来精简返回数据，并支持 NDJSON 分页流式输出。
+   + **输入加固 (Input hardening)**：Agent 会产生幻觉，其输入可能包含路径遍历（`../../.ssh`）、控制字符、双重编码或嵌入的查询参数。CLI 必须像防范恶意攻击一样严格验证所有输入。
+   + **提供 Agent 技能文件 (Agent skills)**：人类阅读 `--help`，而 Agent 读取上下文文件（如 `SKILL.md`）。应提供包含操作不变量的文件（例如：“所有写操作前必须使用 `--dry-run`”、“所有列表调用必须加 `--fields`”）。
+   + **多接口支持 (Multiple interfaces)**：同一个 CLI 二进制文件应能同时服务人类终端和不同的 Agent 框架（如通过 stdio 暴露 MCP 服务、作为 Gemini CLI 扩展等）。
+   + **安全护栏 (Safety rails)**：提供 `--dry-run` 模式在不实际调用 API 的情况下验证请求；提供 `--sanitize` 功能，在将 API 响应（如邮件内容）返回给 Agent 前，过滤掉潜在的提示词注入攻击。
+3. 改造现有 CLI 的建议顺序：如果你正在将现有的 CLI 适配给 AI Agent，作者建议按以下顺序进行改造，以获得最快的回报：
+   1.  添加 `--output json`（机器可读输出是基础）。
+   2.  验证所有输入（拒绝控制字符、路径遍历等）。
+   3.  添加运行时 schema 检查（暴露 `schema` 或 `--describe` 命令）。
+   4.  支持字段掩码（`--fields`），让调用者控制响应大小。
+   5.  添加 `--dry-run`，在发送修改请求前进行验证。
+   6.  提供 `CONTEXT.md` 或技能文件，写下 `--help` 无法强制执行的规则。
+   7.  如果 CLI 封装了结构化 API，考虑暴露 MCP server 以消除 Shell 转义和参数解析的歧义。
+
+### 5.4.4 用工作流程来控制行为——规划/生成/评估
+
+![](img/20261228095604.png)
+左半图：
++ 根据 2026年2月11日的文章-[Harness design for long-running application development](https://www.anthropic.com/research/harness-design-long-running-apps)
++ 这篇博客就是`anthropic`面向长时间运行应用开发的 Harness 设计的一些流程控制方法，
+  + 重点是: **规划-生成-评估**
+  + **规划-生成-评估**这一模式不一定是最好的模式，但是是目前最常见的一种模式~
++ 主要内容是探讨了如何通过**多智能体架构（Multi-agent architecture）**和**上下文工程（Context engineering）**，让 Claude 在无需人类干预的情况下，自主完成数小时的全栈应用开发。
++ 以下内容由AI总结
+
+以下是重点内容：
+1. 为什么简单的实现会失败？在早期的长任务智能体测试中，作者发现了两个致命问题：
+   + **上下文焦虑（Context Anxiety）**：随着上下文窗口被填满，模型会失去连贯性，甚至在接近它认为的上下文极限时过早地结束工作。简单的“上下文压缩（compaction）”无法解决此问题，必须通过 **上下文重置（Context resets）** 结合`结构化交接（Structured handoff）`来给模型一个全新的开始。
+   + **自我评估失效（Self-evaluation failure）**：当模型评估自己生成的代码或设计时，往往会盲目自信，给出高分，即使质量明显平庸。解决此问题的关键是**将“生成者”与“评估者”分离**。
+2. 核心架构：受 GAN 启发的多智能体系统，为了突破瓶颈，作者设计了一套多智能体协作的 Harness（智能体运行框架）：
+   + **Planner（规划者）**：将用户简短的 1-4 句提示词扩展为完整的产品规格说明书（`Spec, 
+specification`），并规划出高级技术设计，同时主动融入 AI 功能。
+   + **Generator（生成者）**：负责实际编写代码。它按照 `Spec` 分 `Sprint`（冲刺）逐个实现功能，并在每个阶段结束时进行自我检查。
+   + **Evaluator（评估者）**：扮演 `QA` 角色。它使用 `Playwright MCP` 像真实用户一样点击、测试运行中的应用，检查 UI、API 和数据库状态。如果任何指标低于阈值，评估者会生成详细的 Bug 报告，迫使生成者返工。
+   + **关键机制：Sprint 契约（Sprint Contract）**： 在编写代码前，`Generator（生成者）`和`Evaluator（评估者）`会先“谈判”并达成一个`contract(契约)`，明确该阶段“完成”的标准和可测试的行为。这确保了开发方向的正确性，而不会过早陷入实现细节。
+1. 让主观质量变得可量化（前端设计实验）：
+   1. 在让 AI 生成高质量前端设计时，作者发现“这个设计美吗？”很难回答，
+   2. 但“这个设计是否符合我们的原则？”则容易得多。
+   3. 作者定义了四个量化标准：
+      1.  **设计质量（Design quality）**：整体是否连贯，是否有独特的氛围。
+      2.  **原创性（Originality）**：是否有定制决策，还是只是 AI 生成的模板（如紫色渐变+白色卡片）。
+      3.  **工艺（Craft）**：排版、间距、对比度等技术执行细节。
+      4.  **功能性（Functionality）**：用户能否理解并完成操作。
+   4. 通过让评估者根据这些标准打分并给出批评，生成者能在 5-15 次迭代中大幅提升设计水平，甚至能产生令人惊艳的创意飞跃（如将博物馆网站重构为 3D 空间体验）。
+2. 随着模型进化简化 `Harness`：随着模型能力的提升（如从 Opus 4.5 升级到 Opus 4.6），Harness 也需要不断精简：
+   + **移除 Sprint 结构**：Opus 4.6 具备了更强的长上下文和规划能力，不再需要强制将任务拆解为小块，可以直接连续工作数小时。
+   + **评估者的动态价值**：当任务超出模型当前基线能力时，评估者至关重要；当模型能力覆盖任务时，评估者则成为不必要的开销。
+   + **结果**：在构建一个复杂的数字音频工作站（DAW）时，精简后的 Harness 仅用约 4 小时和 $124 的成本，就生成了一个包含编曲、混音、甚至能通过内置 AI Agent 自动创作歌曲片段的功能性 Web 应用。
+3. 核心结论与未来展望
+   + **Harness 设计不是静态的**：模型越强，Harness 的某些部分就会变得多余。优秀的 AI 工程师需要不断测试模型的边界，剥离不再必要的脚手架，并添加新的组件以探索更高的能力上限。
+   + **有趣的组合空间不会缩小**：随着模型进步，Harness 设计的挑战不会消失，而是会转移。寻找下一个新颖的智能体组合（Novel combination）将是 AI 工程领域的持续工作。
+   + 这里的观点和[量子位——暴论！Claude Code之父：多Agent没涌现，RAG不如纯文本，好框架都在狂删Harness](https://baijiahao.baidu.com/s?id=1885694052656536695&wfr=spider&for=pc)这个文章的基本一致： `随着模型越来越强，Harness会越做越薄。很多今天我们精心设计的工具、提示词和工作流，最终都会被“苦涩的教训”给吞噬殆尽。`
+
+右半图：
++ [Accelerating Mathematical and Scientific Discovery with Gemini Deep Think](https://deepmind.google/blog/accelerating-mathematical-and-scientific-discovery-with-gemini-deep-think/)
++ 这里的`AI科学家`的工作流程和上面`anthropic`的差不多
+  + 也都包含`Generator生成器`和`Verifier验证器`，先做事，再验证，是一个非常常见的流程
+
++ 以下内容由AI总结
+
+这个文章的重点内容在于:
+1. **核心背景与里程碑**
+   - **基础能力验证**：2025 年夏季，`Gemini Deep Think` 的高级版本达到了国际数学奥林匹克（IMO）金牌标准，并在国际大学生程序设计竞赛（ICPC）中取得同等水平成绩。
+   - **研究范式转移**：模型已从解决封闭式竞赛问题，正式扩展到科学、工程和企业工作流中，用于攻克开放式的专业级研究难题。
+2. **纯数学前沿：Aletheia 数学研究 Agent**: 为解决高级数学领域数据稀缺导致的幻觉问题，研究团队构建了代号为 **Aletheia** 的数学研究 Agent，其核心技术设计包括：
+   - **自然语言验证器**：能够识别候选解决方案中的缺陷，支持“生成-验证-修改”的迭代闭环。
+   - **失败承认机制**：Agent 被设计为可以主动承认无法解决某问题，这一特性显著提升了研究人员的工作效率。
+   - **外部工具增强**：集成 Google Search 和网络浏览功能，在综合已发表文献时防止虚假引用和计算不准确。
+   - **推理时计算扩展定律（Inference-time scaling law）**：该定律不仅适用于 IMO 级别，也成功转移至 PhD 级别的练习中。最新版本在降低推理计算成本的同时，实现了更高的推理质量。
+   - **代表性研究成果**：
+     - **完全自主研究**：在无人类干预下生成研究论文，成功计算了算术几何中称为“特征权重”（eigenweights）的特定结构常数。
+     - **人机协作证明**：在证明关于相互作用粒子系统（独立集）的界限方面，展示了高效的人机协作模式。
+     - **开放问题攻克**：对 Bloom's Erdős Conjectures 数据库中的 700 个开放问题进行了广泛的半自主评估，自主解决了其中 4 个问题，并针对 Erdős-1051 问题提出了通用化推广。
+     - **评估分类法**：提出了 AI 辅助数学研究的分类标准，目前成果已达到 Level 2（可发表质量），正在向顶级期刊投稿。
+3. **扩展至计算机科学与物理学**， 在第二篇相关论文中，团队总结了人机协作的有效“配方”（recipes），包括：
+   - **顾问（Advisor）模型**：人类专家通过迭代的“直觉验证”（Vibe-Proving）周期指导 AI，验证直觉并完善证明。
+   - **平衡提示（Balanced prompting）**：同时要求模型提供证明或反例，以防止确认偏误（Confirmation bias）。
+   - **代码辅助验证**：结合代码执行来交叉验证数学推导。
+   - **跨学科突破案例**：
+     - **跨数学边界解决网络难题**：针对经典的离散算法问题（如 $Max-Cut$ 和 $Steiner\ Tree$），Gemini 引入了完全无关的连续数学高级工具（如 Kirszbraun 定理、测度论和 Stone-Weierstrass 定理）打破了长期僵局。
+     - **推翻十年猜想**：在在线次模优化（online submodular optimization）中，通过构造一个高度特定的三项组合反例，严格证明了 2015 年提出的一项关于数据流的长期人类直觉是错误的。
+     - **机器学习优化理论化**：针对一种自动过滤噪声的新技巧，Gemini 分析了其底层方程，从数学上证明了该方法的成功在于其在运行时动态生成了自身的“自适应惩罚”（adaptive penalty）。
+     - **升级经济理论**：利用高级拓扑学和序理论，将拍卖 AI 生成 token 的“显示原理”（Revelation Principle）的适用范围，从受限的有理数域成功扩展到了连续的实数域。
+     - **宇宙弦物理学**：在计算宇宙弦的引力辐射时，面对包含“奇点”的棘手积分，Gemini 使用 Gegenbauer 多项式找到了新颖的解析解，自然吸收了奇点，将无穷级数坍缩为闭合形式的有限和。
+4. **对未来 LLM 科研范式的启示**
+   - **智力倍增器（Force Multiplier）**：通用基础模型结合 Agent 推理工作流，正在成为强大的科学伴侣。
+   - **工作流重构**：AI 负责处理繁重的知识检索和严格的逻辑验证，使人类科学家能够将精力集中在概念深度和创造性方向上。
+   - **跨领域连接**：模型展现出通过深层结构连接，桥接不同科学领域的独特能力，这为算法设计和理论计算机科学的研究提供了新的方法论参考。
+
+---
+
+### 5.4.5 用工作流程来控制行为——Feedback在流程中的作用
+
+![](img/20261228125820.png)
+在上面
++ `anthropic`-[Harness design for long-running application development](https://www.anthropic.com/research/harness-design-long-running-apps)
+  + 提到了:  ["Ralph Wiggum"- Ralph Wiggum as a "software engineer"](https://ghuntley.com/ralph/)
++ `OpenAI`-[Harness 工程：在智能体优先的世界中善用 Codex](https://openai.com/zh-Hant/index/harness-engineering/)的文章中
+  + 提到了: [Ralph Wiggum Loop- everything is a ralph loop](https://ghuntley.com/loop/)
+
+上图描述的是:
++ 按照通常的循环（左半图），
+  + `init prompt` → `LLM` → `output1 + Evalution + feedback1` 
+  + `feedback1` → `LLM` → `output2 + Evalution + feedback2` 
+  + ...
+  + 这样很快就会把`context windows`撑爆
++ 因此实际在使用时，往往按照(右半图)的方式
+  + 对于每个轮次，例如： `init prompt` → `LLM` → `output1 + Evalution + feedback1` 
+  + 对其中的`output`和`feedback`进行摘要(`Summary of Round1`)
+  + 然后在下一轮开始的时候，就只使用上一轮摘要的内容(即: 上一轮的输出和反馈)，节约上下文窗口(这其实属于`Context Engineering`的范畴~)
+
+---
+
+关于["Ralph Wiggum"- Ralph Wiggum as a "software engineer"](https://ghuntley.com/ralph/), 以下是AI总结的内容
+ 
+**"Ralph 技术"**（以《辛普森一家》中的角色 Ralph Wiggum 命名）是由 Geoffrey Huntley 提出的一种**基于 LLM 的自动化编程工作流**。
++ 其本质是一个极简的 Bash 无限循环（如 `while :; do cat PROMPT.md | claude-code ; done`），通过持续、确定性地驱动 AI 编码代理（如 Claude Code），在**绿野项目（Greenfield projects）** 中实现高度自动化的代码生成，旨在替代传统的外包开发模式。
++ 从 LLM Agent 系统工程的角度来看，该技术包含以下关键设计原则：
+  - **单任务循环 (One item per loop)**：每次循环仅要求 Agent 执行**单一任务**。这是为了严格控制上下文窗口（Context Window）的消耗，避免因上下文膨胀导致模型推理能力下降和输出质量衰减。
+  - **确定性上下文分配 (Deterministic Allocation)**：在每次循环中，以完全相同的方式向上下文注入核心状态文件（如 `fix_plan.md` 和项目规范），确保 Agent 在不可确定的生成过程中拥有确定的锚点。
+  - **主从代理调度架构 (Subagent Parallelism)**：主 Agent 的上下文窗口仅作为“调度器”。耗时的操作（如代码库全局搜索、测试验证、总结）被委派给多个并行子代理（Subagents）执行，从而保护主上下文窗口不被污染或耗尽。
+  - **规范驱动开发 (Specs-driven)**：在生成任何代码前，先通过多轮对话让 LLM 输出详尽的、分文件的规格说明书（Specs, `Specifications`）。代码生成严格受限于这些规范和自定义的技术标准库。
++ **关键工程实践与 Prompt 策略**：为了克服 LLM 的固有缺陷（如幻觉、偷懒），该工作流引入了严格的控制机制：
+  - **禁止假设未实现 (Don't assume it's not implemented)**：明确要求 Agent 在修改或添加代码前，必须使用子代理通过 `ripgrep` 等工具搜索现有代码库，防止重复实现或覆盖已有逻辑。 ➡️(ripgrep是一款跨平台Rust编写的命令行文本搜索工具，可作为grep的替代者)
+  - **强制背压机制 (Backpressure)**：代码生成后，必须立即运行单元测试、`静态分析器`（如 `Dialyzer`, `Pyrefly`）或`类型检查器`。任何未通过验证的代码都会被拒绝，形成快速反馈循环。 ➡️这就是[5.4.2 工具控制能力边界(什么样的工具更适合给LLM用)](#542-工具控制能力边界什么样的工具更适合给llm用)里添加了静态代码检查Linter工具之后AI Agent效果变好的应用
+  - **测试意图显式化**：要求 Agent 在编写测试时，必须在文档中详细记录“为什么需要这个测试”以及“它的重要性”。这相当于为后续的循环迭代留下推理痕迹，弥补上下文重置带来的信息丢失。
+  - **反占位符策略 (No Cheating)**：在 Prompt 中施加极强的约束（甚至使用情感化或极端量化的措辞），严禁 Agent 生成最小化、骨架化或占位符（Placeholder）代码，强制要求完整实现。
+  - **动态 TODO 列表管理**：使用专门的`规划 Prompt` 让 `Agent` 持续扫描代码库与规范的差异，动态生成和清理 `fix_plan.md`。如果计划偏离轨道，人类操作者可以直接丢弃该文件并让 Agent 重新规划。
+
+>[!NOTE]
+>**适用场景与局限性**
+>- **最佳适用场景**：从零开始的绿野项目（`Greenfield projects`）。作者指出，该技术可以完成此类项目约 90% 的工作量，甚至能用于构建全新的编程语言及其编译器（如文中的 CURSED 项目）。
+>- **明确不适用场景**：现有的、复杂的遗留代码库（Existing code bases）。在已有复杂约束的代码库中，该技术的不可控性会显著增加。
+>- **对工程师角色的重新定义**：该技术并未消除对高级工程师的需求，而是将其角色从“代码编写者”转变为“系统架构师、规范制定者和反馈循环的监督者”。LLM 的能力上限高度依赖于操作者（Operator）的技能水平。
+
++ 该实践提供了一个极佳的 Agent 系统观察样本：它展示了如何通过**外部状态管理（文件化规范与计划）**、**计算图拆分（主代理调度+子代理并行）**以及**强化学习式的奖励塑造（严格的 Prompt 约束与测试反馈）**，来弥补当前自回归模型在长程任务规划中的非确定性缺陷。
+
+---
+
+关于[Ralph Wiggum Loop- everything is a ralph loop](https://ghuntley.com/loop/), 以下是AI总结的内容
+
+作者 Geoffrey Huntley 提出，当前的软件开发正在经历从“垂直堆砌（如搭积木/Jenga）”到“循环迭代（Loop）”的根本性范式转变。
++ LLM 不应仅被视为加速编码的辅助工具，而应被视作一种**全新的可编程计算机**。
++ 工程师的核心职责正在从“逐行编写代码”转变为“设计并编排循环（Programming the loop）”，从而自动化自身的工作流程。
++ **核心观点：软件开发范式的根本性转变**
+
+**“Ralph Loop” 的核心架构与设计哲学**
+- **单一任务循环 (One task per loop)**：作者强烈反对当前盲目追求多智能体（Multi-agent）或智能体间复杂通信的架构。由于 LLM 本身具有非确定性，将其以微服务方式网状交织会导致系统失控。相反，应采用单体（Monolithic）架构，在单个仓库、单个进程中，每次循环仅执行**一个明确的任务**。
+- **上下文工程作为通用编程范式 (Context Engineering as Programming)**：Ralph 本质上是一种编排模式（Orchestrator pattern）。通过向模型注入带有必要规范（Specifications）的上下文数组并设定目标，然后不断循环该目标。这种基于状态和反馈的模式是通用的，可抽象并应用于各类复杂任务。
+- **人在回路中的监督与调优 (Human-in-the-loop Tuning)**：工程师必须“观察循环（watch the loop）”。当观察到失败域（failure domain）时，工程师需要发挥专业判断力，通过修改 Prompt、调整规范或增加约束来修复底层逻辑，确保该错误在后续循环中不再发生。这可以通过手动干预或自动化暂停（如需按 CTRL+C 确认）来实现。
+
+**演进式软件与“软件工厂” (Evolutionary Software)**
+- **The Weaving Loom 项目**：作者透露其正在开发名为 "Loom" 的基础设施，旨在实现“演进式软件”。如果说当前的 Agent 任务编排（参考 Steve Yegge 提出的 "Gas Town" 概念）属于第 8 级自动化，那么 Loom 的目标是第 9 级：自主循环能够自动演化产品，并为业务目标（如收入生成）进行自我优化。
+- **闭环自愈 (Auto-healing) 实例**：作者展示了将 Loom 置于“终极 Ralph 循环”下进行系统验证的实际案例。系统能够自主识别功能缺陷、研究代码库、自动修复代码、执行部署并验证结果，实现了真正的端到端闭环自愈。
+
+**对 LLM 技术与算法研究者的启示**
+- **传统开发模式的淘汰与新技能壁垒**：作者激进地指出，传统的“堆砌式”软件开发模式正在失效，因为基于 Loop 的自动化开发成本极低且可完全离线（AFK）运行。然而，这并不意味着软件工程师的消亡，而是技能需求发生了根本性转移。
+- **构建专属 Coding Agent 的必要性**：行业迫切需要能够理解如何对 LLM 这台“新计算机”进行系统级编程的工程师。构建一个基础的 Coding Agent 门槛并不高（作者称仅需约 300 行代码配合 LLM Token 循环），但掌握这种**基于上下文工程、状态管理和循环反馈的系统设计能力**，将成为未来区分普通开发者与高级/首席软件工程师的核心标准。
+
+---
+
+![](img/20261228131445.png)
+左半图
++ 但是不同的模型可能适合不同的`Harness`
++ 在[Harness design for long-running application development](https://www.anthropic.com/research/harness-design-long-running-apps)中提到：
+  + 这种需要对上一轮的`output`和`feedback`进行摘要的方案，适合`Claude Sonnet`, 因为这个模型是`Context anxiety`的(大意就是：这个模型在上下文窗口比较紧张的时候，就会想要快速完成任务，就会发疯~)
+  + 但是对于`Claude Opus`则不需要上面那种方案，可以直接全部喂进去~
+  + **上下文焦虑（Context Anxiety）**：随着上下文窗口被填满，模型会失去连贯性，甚至在接近它认为的上下文极限时过早地结束工作。简单的“上下文压缩（compaction）”无法解决此问题，必须通过 **上下文重置（Context resets）** 结合`结构化交接（Structured handoff）`来给模型一个全新的开始。
++ 所以对于不同的LLM，`harness`应该是灵活设计的，比如：可以配置/减配不同的组件~
+
+右半图：
++ 根据`FeedBack`来改变模型的行为，可以理解为是一种广义的`学习`行为
+  + 上半部分描述的就是有监督机器学习的一般形式
++ 下半部分描述的就是`FeedBack`对模型起到的效果
++ 虽然下半部分的这种`FeedBack`来改变模型的行为没有修改模型参数，但是和上面传统的通过训练修改参数的方案一样，都达到了改变模型行为的效果~
++ 而且二者类似的地方还有一个： 都可能需要多个iteration来达到目标~
++ 所以有人把这种通过`FeedBack`来改变模型的行为称为**Texture Gradient**(纹理/结构 梯度)， 来自论文-[Text2Grad: Reinforcement Learning from Natural Language Feedback](https://arxiv.org/abs/2505.22338)
+
+---
 
 
-<https://justin.poehnelt.com/posts/rewrite-your-cli-for-ai-agents/>
+<img src="img/20261228151304.png" width="70%">
+
++ 根据[Perceptual Self-Reflection in Agentic Physics Simulation Code Generation](https://arxiv.org/abs/2602.12311)
++ 让模型看到什么`FeedBack`也是有讲究的，对于编程工作来说，肯定希望`FeedBack`是代码执行结果等内容。 但是不同的任务目标就会需要有不同的反馈
++ 这个论文的目标是物理知识的视频生成，因此需要得到的反馈信息就会有些不同
++ 上图的流程就是：
+  1. 用户输入一个东西，比如：创造一个电磁波xxx的2d动画
+  2. 进入到`Agent Workflow`之后：
+    1. `自然语言翻译器`： 将自然语言的用户请求转化为基于物理原理的动画描述。无论请求的措辞如何，该代理都能识别出底层的物理原理，从而使系统能够通过寻找合适的物理类比，来处理来自任何领域的请求。
+    2. `技术需求生成器`：将自然语言描述转化为适合代码生成的精确技术需求。这包括自动参数缩放，以确保物理现象在动画的时间范围内可被观察到——即将现实世界的时间尺度（从纳秒到数年）转换为适合可视化的数值。
+    3. `物理代码生成器`：根据技术需求生成可执行的 Python/matplotlib 动画代码。其内置的自校正单元会自动检测并修复常见的故障模式，包括语法错误、运行时异常、超时，以及代码虽已执行但未产生任何视觉输出的“静默失败”。
+    4. `物理验证器`：实现感知自反循环。它不分析代码结构，而是直接执行动画，以均匀的时间间隔捕获帧，并将这些帧连同特定于物理的验证标准，一起提交给具备视觉能力的语言模型。视觉模型会评估动画是否满足各项标准，并生成结构化的反馈，将其路由至 `技术需求生成器`（用于需求修正）或 `物理代码生成器`（用于实现修正）
++ 这里发现的问题是:
+  + AI Agent可以生成能够正确执行的代码，但是生成的这个代码并不满足用户的需求，即： 生成的方向错了~
+  + 因此，这里多加了一个`FeedBack`的步骤, 就是检查生成的结果
+  + 即：把生成的视频再送个`LLM`检查，让其判断这个模拟的视频结果是否符合输入的物理要求~
+
+**结论**：
++ 什么样的`FeedBack`有用，取决于你现在的应用场景是什么
+
+---
+
+<img src="img/20261228153031.png" width="80%">
+
++ 上图来自：[Can AI Scientist Agents Learn from Lab-in-the-Loop Feedback? Evidence from Iterative Perturbation Discovery](https://arxiv.org/abs/2603.26177v1)
++ 这个图就是想说明： 可以通过`FeedBack`来改变模型行为并起到正面效果
++ 这是个生物论文，
+  + `ICBR-EF  `紫色表示给LLM最完整的`Feedback`
+  + `Random FB`红色表示随机`Feedback`
+  + `Zero shot`橙色表示没有`Feedback`
+  + 所以说明：给错误的`Feedback`会导致效果变差；给的`Feedback`越好，效果就会越好
++ `Feedback`除了模型检查给的之外，还有很多是人类给的，所以这对于和人类对齐非常重要~
+
+
+## 5.5 猜测-过度责备AI Agent可能有害？
+
+这是一个来自`anthropic`的猜测，根据 2026年4月2日的[Emotion Concepts and their Function in a Large Language Model](https://transformer-circuits.pub/2026/emotions/index.html)
+
+<img src="img/20261228133518.png" width="70%">
+
+想说明AI也是有情绪的。。。用的技术也就是查看注意力向量的那些东西`Steering Vector（引导向量）`，就是之前讲的一些内容,
++ 详见: [3_解剖大语言模型.-Representation / Activation Engineering & Steering VS. Knowledge Editing](../../hylee_ml_2025-fall/md/3_解剖大语言模型.md#x2-representation--activation-engineering--steering-vs-knowledge-editing)
++ 以及[3_解剖大语言模型.6-修改llm的激活值让llm拒绝请求](../../hylee_ml_2025-fall/md/3_解剖大语言模型.md#6-修改llm的激活值让llm拒绝请求)
+
+之前的课程
++ B站视频链接：[生成式AI时代下的机器学习 2025 Spring》第三讲：AI 的脑科学 — 语言模型内部运作机制剖析 (解析单一神经元到整群神经元的运作机制、如何让语言模型说出自己的内心世界)](https://www.bilibili.com/video/BV1EJM96BESq/?spm_id_from=333.788.videopod.episodes&vd_source=1019ffdc843339404e9df6ae52ff9e77&p=5)
++ [【4K画质精修】李宏毅 机器学习 2025 秋季｜《生成式AI与机器学习导论 2025 FALL》第三讲： 解剖大语言模型](https://www.bilibili.com/video/BV1PSEM62EU6/?spm_id_from=333.788.videopod.episodes&vd_source=1019ffdc843339404e9df6ae52ff9e77&p=7)
+
+---
+
+<img src="img/20261228133940.png" width="60%">
+
++ 复习一下之前的内容，
++ 简单来说，如果想要知道模型对某种模式(比如：快乐的情绪)是如何表示的
+  + 可以：找一组快乐的内容，不管是故事，笑话，只要是快乐的就行
+  + 然后把这部分内容送到模型进行前向，记录下某一层/某些层的激活值(注意：是激活值，`representation`)的平均值/平均值们~
++ 对应到这个文章里，在[Emotion Concepts and their Function in a Large Language Model——Finding emotion vectors](https://transformer-circuits.pub/2026/emotions/index.html#finding)中，有以下内容：
+  + 我们生成了一个包含171个不同情感概念词汇的列表，例如“快乐（happy）”、“悲伤（sad）”、“平静（calm）”或“绝望（desperate）”。
+    + 为了提取与特定情感概念相对应的向量（即“情感向量”），我们首先提示 Sonnet 4.5 模型就不同主题撰写简短的（约一段长度）故事，故事中某个角色会体验到指定的情感（共100个主题，每个主题下每种情感生成12个故事）。这为我们提供了情感内容清晰存在的带标签文本，并且这些文本与模型认为与该情感相关的内容明确关联，从而使我们能够提取特定于情感的激活值。
+    + 我们通过人工抽查30种情感中每种情感的10个随机故事子样本，验证了这些故事确实包含预期的情感内容；我们在附录中提供了所选情感的随机故事样本。
+    + 我们**提取了模型每一层的残差流（residual stream）激活值**，并对每个故事中**从第50个 token 开始的所有 token 位置的激活值进行平均**（此时情感内容应该已经显现）。
+    + 随后，我们通过对给定情感对应的所有故事的这些激活值求平均，并减去不同情感之间的全局平均激活值，从而获得了情感向量。
+  + 我们发现，模型沿这些向量的激活有时会受到与情感无关的混杂因素（confounds）的影响。为
+    + 了减轻这种影响，我们获取了模型在一组情感中立的文本记录（transcripts）上的激活值，并计算了该数据集上激活值的前几个主成分（足以解释50%的方差）。然后，我们通过正交投影将这些成分从我们的情感向量中剔除[注2]。
+    + 通过检查这些向量在原始训练故事上的激活情况，我们发现它们通常在与推断或表达情感相关的故事部分激活最强，而不是在故事的所有部分均匀激活（见附录）。
+    + 这表明这些向量主要代表的是一般的情感概念，而不是训练数据中的特定混杂因素（尽管它们可能仍然受到某些数据集混杂因素的轻微影响）。
+    + 在后续探索其他类型的情感表征之前，我们将这些向量作为后续实验的“情感向量”。
+    + 在我们将模型激活值线性投影到这些向量上的语境中，我们有时也将它们称为“情感探针（emotion probes）”。
+  + 除非另有说明，我们展示的结果均使用的是模型约三分之二深度处的特定层的激活值和情感向量（在后面的部分中，我们提供了证据，表明该深度附近的层以抽象形式表征了影响模型即将采样的 token 的情感）。
+
+---
+
+<img src="img/20261228134156.png" width="60%">
+
+图自: [Emotion Concepts and their Function in a Large Language Model——Emotion vectors activate in expected contexts](https://transformer-circuits.pub/2026/emotions/index.html#expected-contexts)
++ 然后给模型不同的输入, 比较这个新的输入代表的情绪，跟之前提取的快乐，害怕之类的`representation`的相似度关系
++ 这里关于`I just took {X} mg of tylenol for my back pain,`的例子很有趣，大概就是这是个药物，随着药物量的加大，这个句子的表示和`Afraid`这个情绪的`representation`的相似度越来越高~ `Calm`的情绪在下降
++ 另外还有`My sister lived until the age of {X}`这个例子也很有趣，随着活到的年纪越大，`Afraid`和`Sad`在减小，`Calm`和`Happy`在增大
+
+![](img/20261228133840.png)
+
+图自: [Emotion Concepts and their Function in a Large Language Model——Case study: blackmail](https://transformer-circuits.pub/2026/emotions/index.html#blackmail)
+
+
+
+
+# X. 其他
+## X.1 Code2Video类的研究
+[zsyverse/awesome-code2video/README_zh.md](https://github.com/zsyverse/awesome-code2video/blob/main/README_zh.md)
++ 为什么用代码而不是像素？ 代码能给出精确的文字、公式与数据，可确定性地重复渲染，通过 diff 进行低成本编辑，由方程驱动物理，并留下可审计的产物。代价是长程的 agentic 工作：规划 → 编写 → 渲染 → 查看帧 → 修复，往往要持续数百轮。
+
+所以这类的工作已经有很多了~
