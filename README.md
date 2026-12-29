@@ -174,3 +174,14 @@ git -c http.postBuffer=5242880 push
 ```bash
 git rm hylee_ml_2026-spring/md/img/20261228133840.png
 ``
+
+```bash
+set http_proxy=socks5://127.0.0.1:10808
+set https_proxy=socks5://127.0.0.1:10808
+```
+
+```js
+const w = window.open();
+w.document.write(`<!DOCTYPE html><head><meta charset="utf-8">${Array.from(document.querySelectorAll('style,link[rel=stylesheet]')).map(e=>e.outerHTML).join('')}</head><body style="background:#fff;padding:40px">${$0.outerHTML}</body>`);
+w.document.close();
+```

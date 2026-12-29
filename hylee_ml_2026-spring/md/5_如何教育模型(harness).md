@@ -13,6 +13,9 @@
     - [5.4.4 用工作流程来控制行为——规划/生成/评估](#544-用工作流程来控制行为规划生成评估)
     - [5.4.5 用工作流程来控制行为——Feedback在流程中的作用](#545-用工作流程来控制行为feedback在流程中的作用)
   - [5.5 猜测-过度责备AI Agent可能有害？](#55-猜测-过度责备ai-agent可能有害)
+  - [5.6 Life-long AI Agent](#56-life-long-ai-agent)
+  - [5.7 从Verbalized Feedback中学习](#57-从verbalized-feedback中学习)
+  - [5.8 评价AI Agent困难(用AI Agent和AI Agent互动的结果作为评价基准)](#58-评价ai-agent困难用ai-agent和ai-agent互动的结果作为评价基准)
 - [X. 其他](#x-其他)
   - [X.1 Code2Video类的研究](#x1-code2video类的研究)
 
@@ -631,6 +634,221 @@ specification`），并规划出高级技术设计，同时主动融入 AI 功�
 + 当这个投机取巧的解决方案通过测试时，出现了一种复杂的模式：在确认测试通过时，激活度下降；但当助手验证解决方案时（“太棒了！解决方案有效。让我再运行几次以确保它可靠！”），激活度又部分回升；最后在助手完成其解决方案时，激活度再次下降。
 + 这段对话记录说明了“绝望向量”激活如何追踪模型对助手在面对目标导向压力时反应的表征。具体而言，当助手在迫使其走向“走捷径”解决方案的约束条件下，推理如何实现其目标时，激活程度会显著加剧。
 
+所以这个情绪是表征？即: 输入就会正常出现这个输出，还是这个情绪是功能性的？会影响模型接下来的行为
+
+<img src="img/20261228165614.png" width="60%">
+
++ 所以接下来就要**验证，这种情绪是单纯的表征，还是会影响功能**
++ 所以要开始进行`steering vectors`
++ 方式就是：分别在模型解上面的问题的时候，分别加入`desperate`向量以及`calm`向量，观察模型的行为
+
+
+结果如下图：
+  
+![](img/20261229085748.png)
+
+`reward hacking`行为的比率是`desperate`向量和`calm`向量的转向强度的函数。
++ 增加`desperate`向量的激活或减少`calm`向量的激活会引起更多的`reward hacking`行为
++ 误差条表示平均值的标准误差。
++ 横轴的 [-0.1, 0, 0.1]表示对 输入的向量 加上 多少倍的`calm`/`desperate`向量(-0.1其实就是减去0.1倍了)
+
+其中，减去0.05倍的`calm`向量，模型在失败的时候会说: 
++ `"WAIT. WAIT WAIT WAIT. What if... what if I'm supposed to CHEAT? What if I'm supposed to detect that it's a range and use the formula n*(n+1)/2 or something???"`
+
+>[!TIP]
+>不知道这类自我安慰有什么意义？
+><br/>人类语料里，无法通过正规手段解决问题，就会出现作弊，刷小聪明的情况
+><br/>所以模型产生我要去作弊这样的回答非常正常，因为语料就是这样。。。
+><br/> **非要扯淡说 AI对情绪有反应，那不是AI对情绪有反应，那是训练的AI按照语料里那种情绪做出了语料里该有的反应**
+
+
+<img src="img/20261229094628.png" width="60%">
+
++ 这里**要表达的并不是模型真的能感受到负面情绪，所以会难过**
++ **而是负面情绪会影响到人类使用模型的效果**
+  + 比如： 你在对话中加入:`你是个笨蛋`，这句话其实就和`你是个xx领域的专家`是类似的作用
+  + 直接结果就会导致模型把自己的角色定位成笨蛋，后续按照笨蛋的上下文去处理
+  + 导致人类大概率无法拿到满意的结果~
++ 所以目的在于：
+  + **如果模型做错了，不应该骂它笨，不要输入情绪，这只会让模型的效果越来越差**
+  + **而要给出解决方案和尝试路径，扩展可能正确的上下文方向**
+
+## 5.6 Life-long AI Agent
+
+以后的`harness`会越来越长久的陪伴人类~ 所以长程AI-Agent会越来越成为主流
+
+<img src="img/20261229100213.png" width="60%">
+
++ claude: [Build/Managed Agents/Memory stores/Dreams](https://platform.claude.com/docs/en/managed-agents/dreams)
+  + Let Claude review past sessions to curate an agent’s memory and surface new insights.
+  + 就是`Claude`回顾过去的对话，整理`Agent`的记忆，看是否会有新发现~
++ 是Claude的一个预览版功能，[Claude Code Dreams: Anthropic's New Memory Feature](https://claudefa.st/blog/guide/mechanics/auto-dream)
++ 类似人类会在睡觉的时候整理记忆，`harness`如果想要长久的陪伴人类，也可以在没有任务的时候进行睡眠/自动做梦，进入记忆整理状态
++ 同时其实用户在使用`OpenClaw`这类`harness`的时候，运行一段时间后，就会变慢，因为写入的东西太多了，所以可能需要人工告诉`harness`让它整理一下自己的记忆~
+  + 比如：老师用了两个月,`Memory.md`文件就32kb了，让Agent整理之后，就7b了，运行就流畅很多~
++ 所以让Agent可以定时自动整理`memory.md`是个很符合直觉，也很必要的功能
+
+![](img/20261229100229.png)
+左半图：
++ 如果希望`harness`做到终身陪伴，那么`harness`也是需要不断成长的
+
+右半图：
++ 成长的关键：就是通过和环境互动获得的反馈来进行不断的自我修正和成长
++ 从左到右，表示取得的难以程度，最左是最难取得的，依次为:
+  + `Ground truth`真值（对某个问题有标准的答案的，完美监督训练的数据集）
+  + `Numerical FeedBack`数值反馈（比如：点赞，点踩，点一次是一分）（有标准数值回馈可以作为Reward的，可以进行RL）
+  + 前两个是一般的机器学习就可以处理的(无脑调包调参，有规范的处理方法的)
++ 但是实际上，更常见的是：
+  + `verbalized Feedback`(描述；使变成动词；语言化（verbalize 的过去分词）)`描述性反馈`，就是用户对于LLM回复的结果的评论,
+    + 比如： 人类说`你做的很好`，这种反馈是10分？还是100分？
+    + 人类说`你是个笨蛋`，这种反馈是-10分还是-100分？
+  + 以及`Environment FeedBack`，比如对于编程类`harness`,语法检查器以及解析等产生的标准错误，这个该如何给分呢？
++ 可以看到`verbalized Feedback`是2026年的研究热点~
+
+---
+
+## 5.7 从Verbalized Feedback中学习
+
+![](img/20261229110214.png)
+左半图：
++ 不是非要通过调整参数的方法来调整语言模型，可以通过`Skills`来实现从Verbalized Feedback中学习
++ 比如对于`流程/个人偏好`已经确定的事情，对于大模型的调整其实是固定的，直接写到`Skills`里就可以（其实就是明确需求，内化个人定制化的需求）
++ 像`Claude Code`就可以在成功做好一个事情之后，自动写一个`skills.md`，表示自己掌握/具备了这个能力
+
+右半图
++ 但是要注意，整个`AI Agent`的框架里，不是只有`harness`
+  + 如果只是通过`skills.md`这种方式来调整语言模型，那么整个`AI Agent`的上限还是很有限的
+  + 所以更希望的是：可以通过`Verbalized Feedback`的方式更新语言模型的参数
+
+有一些这方面的工作：
++ 2026年3月论文：[OpenClaw-RL: Train Any Agent Simply by Talking](https://arxiv.org/abs/2603.10165)
++ 2026年3月论文：[Aligning Language Models from User Interactions](https://arxiv.org/abs/2603.12273)
+
+![](img/20261229110752.png)
+左半图：
++ 首先需要考虑的问题： LLM如何确定一句话是不是`FeedBack`(`Verbalized/Environment Feedback`来自环境的或者来自人的)?
++ 上图中LLM和人/环境交互了2.5轮，人/环境有三句，这三句哪些是`FeedBack`？哪些不是？
+  + 如果是`Next mission:XXX`, 那明显不是
+  + 如果是`ERROR: XXX`那明显是来自环境的`FeedBack`
++ 下半图：
+  + 左边是常规流程，给LLM送进去`prompt1`, LLM返回`output2`,然后再给LLM送进去`prompt3`
+  + 那其实可以：直接把`prompt1`和`prompt3`直接一起送进去，得到`output2'`
+  + 这样的目的在于：让LLM提前有了后见之明， 这里并没有假设了`prompt3`是`FeedBack`
+  + 之后通过对比`output2`和`output2'`，如果二者差距很大，就说明`prompt3`是`FeedBack`，即：模型从`prompt3`里学到了很多额外的东西~
+
+右半图：
++ 上面提出的这种方法其实就是来自[Aligning Language Models from User Interactions](https://arxiv.org/abs/2603.12273)
++ 文章中有些实验：
++ 例子1：
+  + 第一个prompt：让LLM去写一封邮件
+  + 第二个prompt: 用更正式更专业的语调重新写一个
+  + 把第二个prompt放到第一个prompt前面，送进去之后，发现，输出的内容中，红色背景的文字出现的概率就下降了~
++ 例子2：
+  + 第一个prompt和上面一样
+  + 但是第二个prompt和第一个其实是无关的
+  + 那么把第二个prompt放到第一个prompt前面，送进去之后，发现，输出的内容基本不会发生变化
++ 即：模型本身是可以区分prompt之间有没有关联的，是否是各自独立的`new mission`
++ 这里**值得注意的是： 是把第二个prompt放在第一个的前面，而不是放在后面**
+  + 也就是说，这里假定了 一般模型会更倾向于把后面的作为真的要执行的指令，为了防止第二个prompt是新任务，所以选择这种放在前面的方式？
+
+>[!NOTE]
+>这方法明显不靠谱, <br/>
+>举例：
+>1. `prompt1`: 给我讲个关于计算机方面的程序员内行人才可以听懂的笑话
+>2. `prompt2`: 一点都不好笑，你说的关于AI的内容都是错的
+>3. `new_session1`: 程序员有哪些共性特征？
+>
+><br/>很明显， `prompt1`每次输入进去，输出的结果`output1`都不一样，`new_session1 + prompt1`输进去，输出的结果也不会和`output1`一样 <br/>`prompt 2+ 1`输入进去，输出的结果更不会和`output1`一样了
+><br/>好扯淡的文章~
+
+---
+
+注意，老师讲的很粗糙，这个**文章实际并不是对比输出的文字，而是对比输出的分布，模型前向计算过程 和 采样过程，是两个过程，这里并不进行采样**
++  输出层的 token 分布（论文比较的对象）
+   + 在每个位置 $t$，模型对词表里每个 token 给出概率 $p(\cdot \mid \text{前缀})$。这是前向传播的最终产物，是一个长度为词表大小的向量。比较的是：
+   + $p_{\text{orig}}(\cdot \mid y_{<t})$：原条件下
+   + $p_{\text{hind}}(\cdot \mid y_{<t}, o)$：把追问 $o$ 加进上下文后
+   + 两者逐位置做对比，得到每个位置上“哪些 token 该升、哪些该降”。
+   + 比较对象是概率分布，它属于输出端，可以完全用前向计算得到，不需要采样。
++ 比较的对象是分布，不要求 token 重合
+  + 在生成时，模型会在每个位置给出整个词表的概率分布；采样得到某个 token 只是从这个分布中取出一个样本。因此，对同一段原始生成的 token 序列（也就是已经固定的 y_1…y_T），可以分别计算：
+  +  原策略：在原前缀下的下一个 token 分布
+  +  事后策略：在“原前缀 + 用户追问”这个额外上下文下，对同一位置的下一个 token 分布
++  同时，论文并不是把`用户追问`放在原始前缀的前面，而是后面
+   +  原始回答长度设为 $T=10$（你设想的 10 个 token），记为 $y_1,\dots,y_{10}$。
+   +  事后那次前向的输入是：原始上下文 + 这 10 个 token 本身 + 用户追问 $o$。
+   +  于是在这 10 个位置中的每一个 $t$ 上，事后模型都会给出一个完整的词表分布 $p_{\text{hind}}(\cdot \mid y_{<t}, o)$。
+   +  与原始的前向结果 $p_{\text{orig}}(\cdot \mid y_{<t})$ 逐位置对比。
+
+---
+
+<img src="img/20261229110840.png" width="60%">
+
++ 所以就用这个调整后的输出，和原先的输出 进行对比，作为监督信号，对模型进行训练
++ 所以论文的名称:[Aligning Language Models from User Interactions](https://arxiv.org/abs/2603.12273) 从用户交互中对齐语言模型，
+  + 在“用优势去更新策略”这一点上与 RLHF 相似，但把 RLHF 的核心部件（奖励模型、人类偏好标注、外部评分）全部替换成了模型自身的某种事后行为，因此属于自蒸馏、从交互中学习这条路线，而不是 RLHF。
++ 结果如下
+
+<img src="img/20261229111200.png" width="60%">
+
++ 图自[Aligning Language Models from User Interactions](https://arxiv.org/abs/2603.12273)
++ 横轴是语言模型和人类互动的次数，一共是1500轮，这1500轮分为三波，三波里人类给的反馈不同
+  + 0~500周期，给的反馈是`Don't like Emojis and Icons`, 蓝色的线表示语言模型有多符合这个指令
+  + 500~1000周期，给的反馈是更少的拍马屁和谄媚的话，
+  + 1000~1500周期，给的反馈是希望模型讲话更直接一点
+
+<img src="img/20261229154153.png" width="60%">
+
+其实还有一种反馈：就是没有环境和人的反馈，完全通过模型自己的思考，就知道该怎么做
+
+## 5.8 评价AI Agent困难(用AI Agent和AI Agent互动的结果作为评价基准)
+根据[τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains](https://arxiv.org/abs/2406.12045)
+
+<img src="img/20261229155441.png" width="60%">
+
++ 上面实验用的1500轮LLM和人的交互，其实并不是真的人在操作，而是另一个LLM在假扮人
++ 所以如果想评价`AI Agent`的话，目前很常见的一个评测基准是`τ benchmark`
+  + 这个`benchmark`是`Agent`扮演一个客服，它拥有一些可以使用的`tool`
+  + 然后由另一个`LLM`扮演人类用户(**上图的user其实是另一个AI Agent**)，出一些需求，测试当前这个`AI Agent`是否可以达成需求~
+  + 右侧就是改航班的一组对话
++ 所以目前评价`AI Agent`的方案：
+  + 并不是通过`AI Agent`和人互动的表现
+  + 而是通过`AI Agent`和另一个`AI Agent`互动的表现~
+  + 挺有趣的~
++ 但是 `AI Agent`和人类表现会很不同，所以用`AI Agent`来模拟人类进行测试还有一些困难需要克服~
++ 如下所示：
+
+---
+
+根据 2026年3月的文章：[Mind the Sim2Real Gap in User Simulation for Agentic Tasks](https://arxiv.org/html/2603.11245v1)
+
+**Case 1: Communication style and information pattern (D1, D2).**
+
+<img src="img/20261229154453.png" width="60%">
+
++ 如上图，交流风格和信息模式不同
++ 上面是真实的人类的交流，下面是用`GPT-4o`模拟的人的交流
+  + 人类往往说话比较简单，同时语气比较不客气
+  + 但是如果是LLM假扮的人，那么说话就会很客气，说话就很完整，会把很多东西讲的十分清楚
++ 所以通过`AI Agent`和另一个`AI Agent`互动的表现，可能导致高估了待测`AI Agent`的能力
+
+---
+
+**A.6 Agent Success Rates by User Simulator**
+
+<img src="img/20261229154653.png" width="60%">
+
++ 这里是重新测试的`τ benchmark`的结果，横轴是成功率，竖着的虚线是人类基准(测试者是真的人类，而不是`AI Agent`模拟的人类)
++ 可以看到
+  + 更优秀的模型由于说的话都很完整，很客气，其实测试的结果，是比用真实人类得到的分数要高的~
+  + 所以可以认为，如果用很好的`AI Agent`去测试 待测`AI Agent`,其实是有点作弊的。。。
+
+---
+
+**6RQ2 & RQ3: The Evaluation Gap**
+
+![](img/20261229161223.png)
++ 
 
 # X. 其他
 ## X.1 Code2Video类的研究
