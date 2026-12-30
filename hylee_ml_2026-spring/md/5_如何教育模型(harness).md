@@ -14,8 +14,9 @@
     - [5.4.5 用工作流程来控制行为——Feedback在流程中的作用](#545-用工作流程来控制行为feedback在流程中的作用)
   - [5.5 猜测-过度责备AI Agent可能有害？](#55-猜测-过度责备ai-agent可能有害)
   - [5.6 Life-long AI Agent](#56-life-long-ai-agent)
-  - [5.7 从Verbalized Feedback中学习](#57-从verbalized-feedback中学习)
+  - [5.7 从Verbalized Feedback中学习(LLM自动更新)](#57-从verbalized-feedback中学习llm自动更新)
   - [5.8 评价AI Agent困难(用AI Agent和AI Agent互动的结果作为评价基准)](#58-评价ai-agent困难用ai-agent和ai-agent互动的结果作为评价基准)
+  - [5.9 harness自动更新(用一个更强的模型去自动设计改进agents.md文件)](#59-harness自动更新用一个更强的模型去自动设计改进agentsmd文件)
 - [X. 其他](#x-其他)
   - [X.1 Code2Video类的研究](#x1-code2video类的研究)
 
@@ -23,10 +24,8 @@
 以下内容来自: 
 + ppt的pdf文件：
   + [如何教育模型 - 1 Harness Engineering](https://speech.ee.ntu.edu.tw/~hylee/ml/ml2026-course-data/harness.pdf)
-  + [如何教育模型 - 2 Self-Correction](https://speech.ee.ntu.edu.tw/~hylee/ml/ml2026-course-data/Self-Correction.pdf)
 + 视频: 
   + [Harness Engineering：有时候语言模型不是不够聪明，只是没有人类好好引导](https://www.bilibili.com/video/BV1iqVm68EwW/?spm_id_from=333.788.videopod.episodes&vd_source=1019ffdc843339404e9df6ae52ff9e77&p=13)
-  + [AI 能自我修正吗？从 decoding、workflow 到 reasoning 的技术发展整理](https://www.bilibili.com/video/BV1iqVm68EwW/?spm_id_from=333.788.videopod.episodes&vd_source=1019ffdc843339404e9df6ae52ff9e77&p=15)
 
 
 # 5. Harness Engineering
@@ -707,7 +706,7 @@ specification`），并规划出高级技术设计，同时主动融入 AI 功�
 
 ---
 
-## 5.7 从Verbalized Feedback中学习
+## 5.7 从Verbalized Feedback中学习(LLM自动更新)
 
 ![](img/20261229110214.png)
 左半图：
@@ -799,7 +798,9 @@ specification`），并规划出高级技术设计，同时主动融入 AI 功�
 
 <img src="img/20261229154153.png" width="60%">
 
-其实还有一种反馈：就是没有环境和人的反馈，完全通过模型自己的思考，就知道该怎么做
+其实还有一种反馈：**就是没有环境和人的反馈，完全通过模型自己的思考，就知道该怎么做**
+
+这就是 [5_如何教育模型(Self_Correction).md](./5_如何教育模型(Self_Correction).md)里讲的内容，模型自我反思， self correction
 
 ## 5.8 评价AI Agent困难(用AI Agent和AI Agent互动的结果作为评价基准)
 根据[τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains](https://arxiv.org/abs/2406.12045)
@@ -848,7 +849,90 @@ specification`），并规划出高级技术设计，同时主动融入 AI 功�
 **6RQ2 & RQ3: The Evaluation Gap**
 
 ![](img/20261229161223.png)
-+ 
++ 另外，关于 模拟人的`AI Agent`和待测`AI Agent`之间对话的顺畅程度，以及判断任务有没有完成，还需要另一个`AI Agent`来做裁判。。。
++ [Mind the Sim2Real Gap in User Simulation for Agentic Tasks](https://arxiv.org/html/2603.11245v1)里也做了这方面的实验
++ 发现，作为裁判的那个`AI Agent`相比于人，往往也会高估   模拟人的`AI Agent`和待测`AI Agent`之间对话的顺畅程度
++ 上面有很多方面的实验：
+  + `Human-like`表示这个对话有多像人，可以看到，人类对此的评价方差很大，而`GPT-5.1`一直处在最高那一档
+  + `Task Success`任务成功，`Effiency`效率，`Question Amt(amount)`问题数量，`answer effort`回答的努力程度,  `interaction flow`交流的顺畅程度，`reuse`是否会复用这个客服服务等等，
+  + 其实很多人类和AI的评价还挺接近的，但是确实整体 AI的评价，偏高
+
+## 5.9 harness自动更新(用一个更强的模型去自动设计改进agents.md文件)
+
+<img src="img/20261229163521.png" width="60%">
+
+未来是不是除了LLM会自动更新(自蒸馏)， `harness`也可以自更新？
+
+![](img/20261229164103.png)
++ 所以在`opus4.6`眼里，不聪明的模型是`haiku3.5`
+  + `haiku3.5`去做`PinchBench`这个测试，然后`opus4.6`根据测试结果去修改对应的`agents.md`期待得到更好的结果
++ 测试结果还真的在变好
+  + 右图就是每一轮测试的描述，
+  + 先是裸考，结果就很差
+  + 然后`opus4.6`就告诉`haiku3.5`：把答案存到档案里
+  + 继续：不要要求解释，所有你该知道的都给你了（这是因为`haiku`在运行的时候可能会停下来询问/确认一些东西，所以补充一下让它不要停下来，不要询问）
++ 关于`PinchBench`这个测试，确实有很多东西是需要写入文件的
+  + 榜单： <https://pinchbench.com/>
+  + 评测项目/任务： <https://pinchbench.com/about>, 网页上的内容和[pinchbench/SKILL.md](https://github.com/pinchbench/skill/blob/main/SKILL.md#available-tasks-23)里的**Available Tasks (23)** 部分的内容是一样的，包括：
+
+      | 任务标识 | 类别 | 描述 |
+      |---|---|---|
+      | `task_sanity` | 基础 | 验证 Agent 是否正常工作 |
+      | `task_calendar` | 生产力 | 创建日历事件 |
+      | `task_stock` | 研究 | 查询股票价格 |
+      | `task_blog` | 写作 | 撰写博客文章 |
+      | `task_weather` | 编码 | 编写天气查询脚本 |
+      | `task_summary` | 分析 | 文档内容摘要 |
+      | `task_events` | 研究 | 会议信息调研 |
+      | `task_email` | 写作 | 起草电子邮件 |
+      | `task_memory` | 记忆 | 上下文信息检索 |
+      | `task_files` | 文件 | 创建文件目录结构 |
+      | `task_workflow` | 集成 | 多步骤 API 工作流编排 |
+      | `task_clawdhub` | 技能 | ClawHub 交互操作 |
+      | `task_skill_search` | 技能 | 技能发现与检索 |
+      | `task_image_gen` | 创意 | 图像生成 |
+      | `task_humanizer` | 写作 | 文本拟人化处理 |
+      | `task_daily_summary` | 生产力 | 生成每日简报 |
+      | `task_email_triage` | 电子邮件 | 收件箱邮件分类与优先级处理 |
+      | `task_email_search` | 电子邮件 | 电子邮件内容搜索 |
+      | `task_market_research` | 研究 | 市场分析调研 |
+      | `task_spreadsheet_summary` | 分析 | 电子表格数据分析与摘要 |
+      | `task_eli5_pdf_summary` | 分析 | PDF 文档通俗化简化摘要 (Explain Like I'm 5) |
+      | `task_openclaw_comprehension` | 知识 | OpenClaw 文档内容理解 |
+      | `task_second_brain` | 记忆 | 个人知识管理 (第二大脑) |
+
+
+<img src="img/20261230093153.png" width="60%">
+
++ 到某一段的时候，卡住了
++ 这时候人工介入，人工告诉`opus4.6`,而不是`haiku3.5`,去找相关的论文来读一下
+
+
+<img src="img/20261230093555.png" width="60%">
+
++ 然后成绩就继续进步了， 最后能到`85.1%`
++ 看到最终`opus`对`haiku`的指令是：(其实就是`opsu`给`haiku`写了一个关于`PinchBench`的`skills.md`)
+  ```bash
+    Environment
+    OS: Windows, Shell: PowerShell
+    Python: …… (with …… pre-installed)
+    Tools: ……
+    ……
+    FIRST STEP: Always list workspace files with exec
+    dir to see what's available.
+    Read ALL input files mentioned in the task before
+    doing any work
+  ```
++ **结论：**
+  + 一些很强的模型，甚至可以操控其他的`AI Agent`(设计`harness`)来完成任务
+
+类似的实验其实也有研究做过： [Meta-Harness: End-to-End Optimization of Model Harnesses](https://arxiv.org/abs/2603.28052v1)
++ 这个文章里有跨LLM的实验，说明更聪明的模型写的`Agents.md`是通用的
++ 同时也有跨`task`的实验，说明更聪明的模型没有直接指导笨一点的模型去作弊~
++ 摘要： 我们引入了 Meta-Harness，这是一个外层优化系统（outer-loop system），旨在为 LLM 应用搜索最优的控制框架代码。该系统使用一个基于智能体的提议模块（agentic proposer），通过文件系统访问所有先前候选方案的源代码、评分和执行轨迹。
+
+
+<img src="img/20261230094807.png" width="60%">
 
 # X. 其他
 ## X.1 Code2Video类的研究
