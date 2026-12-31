@@ -363,6 +363,8 @@ More comparison(为什么 `Context-aware Decoding` 对语音模型也能起作�
 | Visual Information Steering with Token-logit Augmentation (VISTA) | 移除图像 | hidden representation |
 | Attention-space Contrastive Guidance (ACG) | 计算 Attention 时不考虑图像 | attention |
 
+这类`Contrastive Decoding`是一种`training-free`的技术，不需要训练模型。。。所以很多缺卡的组都研究这个领域
+
 ## 5.3 修改harness
 
 <img src="img/20261231094222.png" width="60%">
