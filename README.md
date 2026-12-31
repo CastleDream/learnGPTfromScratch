@@ -164,7 +164,7 @@ B站课程下面有个评论挺好：
 
 ## Git push临时增大缓存区
 ```bash
-git -c http.postBuffer=5242880 push
+git -c http.postBuffer=52428800 push
 # postBuffer单位是字节（bytes）
 # 5242880 是 50MB，不够可以设置更大
 ```

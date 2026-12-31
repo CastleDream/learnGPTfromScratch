@@ -9,6 +9,7 @@
     - [5.2.6 Context-aware Decoding for Image](#526-context-aware-decoding-for-image)
     - [5.2.7 Audio-Aware Decoding](#527-audio-aware-decoding)
     - [5.2.8 Minimal Test-Time Intervention (MTI)](#528-minimal-test-time-intervention-mti)
+    - [5.2.9 对除logits之外的表示进行修改](#529-对除logits之外的表示进行修改)
     - [5.2.9 总结](#529-总结)
   - [5.3 修改harness](#53-修改harness)
     - [5.3. 进一步分析模型的修正修为](#53-进一步分析模型的修正修为)
@@ -220,13 +221,30 @@
 
 <img src="img/20261230165501.png" width="60%">
 
-也有把这个方法用到多模态/图像领域的(和上面那两个迁移，真是如出一辙~): 
-+ [Mitigating Object Hallucinations in Large Vision-Language Models through Visual Contrastive Decoding](https://arxiv.org/abs/2311.16922)
-+ [Mitigating Hallucinations in Large Vision-Language Models with Instruction Contrastive Decoding](https://arxiv.org/abs/2403.18715)
-+ [Mitigating Hallucination in Multimodal LLMs with Layer Contrastive Decoding](https://arxiv.org/abs/2509.25177)
+也有把这个方法用到多模态/图像领域的，放在图像领域，这个`CAD for Image`好像更容易理解一点
++ 如上图，有一个黑色香蕉的图像，对应文字是`图中香蕉是什么颜色`
++ 由于多模态模型大部分是从文字模型微调来的，因此模型面对这个问题就会很犹豫
+  + 有文字模型里的直觉，香蕉应该是黄色的
+  + 但是图像又是黑色
+  + 所以很多时候，多模态模型可能并不会真正去看图片，而是直接凭着文本模型里获取的先验知识去回答问题了~
+  + 所以如果你给的图像和常识不一致，那么多模态模型大概率会出错
++ 所以有种方法：
+  + 不给图片或者把图片加噪音搞得很模糊，让图像看不清楚；然后继续问`图中香蕉是什么颜色`
+  + 这样多模态模型就完全只靠着自己的先验知识回答，就得到错误的答案
+  + 然后把 两种 输入对应的`representation`相减，这样就刚好可以得到对的答案了~
++ 适用场景：
+  + 实时信息上，对于要求获取模型训练语料之外的内容，可以用这种CAD的方式
+  + 因为很明显，这个场景下模型的回答肯定是瞎编/错的，而RAG里的肯定更对一些
 
 <img src="img/20261230165342.png" width="60%">
 
++ 图自[Mitigating Object Hallucinations in Large Vision-Language Models through Visual Contrastive Decoding](https://arxiv.org/abs/2311.16922)， 和上面那两个迁移，真是如出一辙~
+  + [Mitigating Hallucinations in Large Vision-Language Models with Instruction Contrastive Decoding](https://arxiv.org/abs/2403.18715)
+  + [Mitigating Hallucination in Multimodal LLMs with Layer Contrastive Decoding](https://arxiv.org/abs/2509.25177)
++ 整体方法和上面差不多
+  + 一个图像 + 问题`海滩上有？`
+  + 把原始的输入图像弄失真 再问(这里采取的方法就是直接加噪声)
+  + 然后把两种回复对应的`logits`进行相减，也是按照$(1+\alpha) logits(y|x,v) - \alpha logits(y| x,v')$
 
 ---
 
@@ -234,16 +252,25 @@
 
 + 图自论文：[MASED: Multi-scale Adaptive Structural Evidence Decoding for Mitigating Object Hallucination in Large Vision-Language Models](https://arxiv.org/abs/2601.03500)
   + 但是是v1版本，这论文也是牛逼，名字都改了: [SDCD: Structure-Disrupted Contrastive Decoding for Mitigating Hallucinations in Large Vision-Language Models](https://arxiv.org/pdf/2601.03500v1)
++ 这个论文研究的就是：怎样处理原始输入最好
+  + 发现，不直接加噪音，而是把图片切块，重新排列，比加噪音的效果更好
 + [Mask What Matters: Mitigating Object Hallucinations in Multimodal Large Language Models with Object-Aligned Visual Contrastive Decoding](https://arxiv.org/abs/2602.11737)
+  + 这个论文是看模型最关注图像的哪些内容，把关注的重点内容抹掉，送进去作为负样本
++ 所以关于对原始图像的处理，其实也有很多变形
 
 
 ### 5.2.7 Audio-Aware Decoding 
+类似的，CAD(Context-aware Decoding)可以用在图像上，自然也可以用在语音上
 
 <img src="img/20261231090911.png" width="60%">
 
 + [Reducing Object Hallucination in Large Audio-Language Models via Audio-Aware Decoding](https://arxiv.org/abs/2506.07233)
++ 也是一样的做法，
+  + 一个给音频，一个给空音频
+  + 正负样本相减
++ 话说这套 对比编码，当初到底水了多少论文啊
 
-More comparison
+More comparison(为什么 `Context-aware Decoding` 对语音模型也能起作用)
 + [How Contrastive Decoding Enhances Large Audio Language Models](https://arxiv.org/abs/2603.09232)
 + [Nudging Hidden States: Training-Free Model Steering for Chain-of-Thought Reasoning in Large Audio-Language Models](https://arxiv.org/abs/2603.14636)
 
@@ -253,38 +280,81 @@ More comparison
 
 <img src="img/20261231092833.png" width="60%">
 
++ 这个论文研究的重点是：如何最小化`Contrastive Decoding`过程中的计算量
++ 由于`Contrastive Decoding`一定会包含一个正样本和负样本，所以计算量一定是翻倍的
++ 这里引入的假设是：
+  + 也许不需要计算所有的内容，可能只有几个`token`是关键的
++ 上图表达的就是：
+  + 可能某一个token带来的决策路径改变，很重要；
+  + 其他token/节点带来的决策路径改变，没有很大的影响
++ 所以论文的操作就是： 
+  + 在进行`Contrastive Decoding`的时候，不对每个`token`都进行概率修改，而只修改那些重要的`token`
+  + 这样的话前向里那个`decode`阶段循环的次数就减小了~就可以节约计算量了
+  + 但是这种方法真的可以节省运算量吗？？？
+
 <img src="img/20261231092847.png" width="60%">
 
-复习一下之前的`跨对话的KV Cache`, 详见: [3_加快语言模型的生成速度.md#3.5 跨对话的kv-cache](3_加快语言模型的生成速度.md#35-跨对话的kv-cache)
++ 回忆一下：`Contrastive Decoding`是在`decode`过程中每个`token`上都要进行的
++ 左半部分，是常规的`Contrastive Decoding`
+  + 上面的图是正样本
+  + 下面的图是负样本
++ 右半部分，是用了上面思想的`Contrastive Decoding`示意
+  + 也是上面正样本
+  + 下面负样本
+  + 这里并不是对每个`token`都进行`Contrastive Decoding`，而是找到一个关键的路径节点，只对这个节点后的每个`token`都进行`Contrastive Decoding`
+  + 这个关键的路径节点的特征，这里定义为: `high entropy(low confidence)`,即：这个token输出的概率分布都很平均，所以是低置信度，高熵值的，模型没法决定接下来往哪里走，那么就从这个`token`节点开始启动`Contrastive Decoding`
+
+但是这种方法真的可以节省运算量吗？？？
++ 对于右半部分的下面，负样本的获取，为了得到某个token节点(`decode`阶段，比如循环第30次才得到的第30个token)，其实前面的所有`token`也是要重新计算的，根本没法共享 右半部分上面正样本前面的内容， 因为输入变了！
++ 这和  之前的`跨对话的KV Cache` 的原因是一样的！, 详见: [3_加快语言模型的生成速度.md#3.5 跨对话的kv-cache](3_加快语言模型的生成速度.md#35-跨对话的kv-cache)
++ 如果还像之前的方法一样，为了得到`负样本`，而修改输入(其实就相当于 `跨对话的KV Cache` 里破坏了前缀， 没有相同的前缀，就无法共享`kv-cache`, 就无法节省计算量)
 
 <img src="img/20261231093556.png" width="60%">
 
++ 所以论文里用了另一种方案： 原始的输入 不变，`decode`过程中，生成的前一部分新的`next token`也不变，生成到某一阶段，即:
++ `high entropy(low confidence)`,即：这个token输出的概率分布都很平均，所以是低置信度，高熵值的，模型没法决定接下来往哪里走，那么就从这个`token`节点开始启动`Contrastive Decoding`的时候
++ 负样本直接加两个token(不要加太多，加太多计算量就变大了；但是这之前的token是可以共享`kv-cache`的)， `output error`, 这样得到的输出，作为负样本，去和正样本的输出去进行diff
+
 <img src="img/20261231091639.png" width="60%">
 
-+ Figure 2: Comparison between CFG and MTI. MTI applies CFG exclusively to high-entropy tokens and reuses the
-conditional KV cache via negative prompt injection
-
-
-![](img/20261231091742.png)
-
-+ Figure 3: Ablation study results on the selection of (a) entropy threshold, (b) ω in classifier-free guidance and (c)
-negative prompt in MTI.
-
-<img src="img/20261231093800.png" width="60%">
-
-图自：[Attention-space Contrastive Guidance for Efficient Hallucination Mitigation in LVLMs](https://arxiv.org/abs/2601.13707)
-
-### 5.2.9 总结
-
-**方法对比表**
++ 这是论文里的原图，描述的就是上面说的。
++ 直接为了得到负样本修改输入，就无法利用`kv-cache`了，所以不能修改输入，而是加两个token，然后从某个token节点再启动`Contrastive Decoding`
 
 ---
 
-| 方法 | 怎么拿到错误结果 | 改哪里 |
+![](img/20261231091742.png)
++ 图b结果说明：
+  + 横轴，$\omega$有点类似于之前说的$\alpha$,但是又有点改动，可以读论文看一下
+  + $\omega = 1$，相当于没有用`Contrastive Decoding`，即: 让模型正常输出，不会改变准确率，当然也不会增加计算时间
+  + $\omega$越大，横轴越靠右，说明减掉负样本的程度越多；但是$\omega$和准确率的关系并不是线性，减太多准确率也会变差
+  + 但是只要认真选择$\omega$的值，其实准确率还是有非常显著的提升的
++ 图c结果说明：
+  + 横轴表示 降智咒语 用的是哪两个`token`,
+  + 尝试用了很多，`output error`, `output correct`, `status error`..., 结果发现还是`output error`效果最好
+  + 后面测试了一些无关的词, 比如: `monkey`, `apple`这些效果都很差，就发挥不了`Contrastive Decoding`的作用了
+
+### 5.2.9 对除logits之外的表示进行修改
+
+<img src="img/20261231093800.png" width="60%">
+
+图自：[Attention-space Contrastive Guidance for Efficient Hallucination Mitigation in LVLMs](https://arxiv.org/abs/2601.13707)，这个论文比较了`Contrastive Decoding`改在不同位置的区别
+
+上图
++ 图(a):之前讲的大多数方法都是对最后输出的`logits`，或者是归一化后的概率分布进行diff的; 但是也有其他论文是对其他层的表示进行修改的，如下
++ 图(b): 这个文章的`Contrastive Decoding`改在`latent representation`上，也就是模型中间某些层的激活值上
+  + 来自 `VISTA` - [The Hidden Life of Tokens: Reducing Hallucination of Large Vision-Language Models via Visual Information Steering](https://arxiv.org/abs/2502.03628)
++ 图(d): 这个文章的`Contrastive Decoding`改在`Attention`上。。。认为改在`Attention`上是最有效的
+  + 来自 `ACG` - [Attention-space Contrastive Guidance for Efficient Hallucination Mitigation in LVLMs](https://arxiv.org/abs/2601.13707)
+
+### 5.2.9 总结
+
+注意： 下表中的`output`其实指的就是`logits`, `hidden representation`指的就是`latent representation`
+
+| 方法 | 怎么拿到错误结果(负样本) | 改哪里(`logits`/`latent representation`/`xxx`) |
 | :--- | :--- | :--- |
-| Contrastive Decoding (CD) | 小模型 | output |
-| Decoding by Contrasting Layers (DoLa) | 浅层用 logit lens 生成的结果 | output |
-| Layer Contrastive Decoding (LayerCD) | 用浅层的 Image encoder layer (图像) | output |
+| Contrastive Decoding (CD) | 用另一个小模型 | output |
+| Decoding by Contrasting Layers (DoLa) | 同一个模型的浅层使用`logit lens` 生成的结果 | output |
+| Layer Contrastive Decoding (LayerCD) | 用浅层的`Image encoder layer` (图像)<br/>就是把DoLa迁移到图像领域 | output |
 | Instruction Contrastive Decoding (ICD) | 降智咒语 | output |
 | Context-aware Decoding (CAD) | 移除 Context (例如 RAG 中的检索文档) | output |
 | Visual Contrastive Decoding (VCD) | 图像加噪声、打乱 Patch、盖住重要部分 | output |
