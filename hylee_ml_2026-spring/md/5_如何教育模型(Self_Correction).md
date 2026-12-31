@@ -6,8 +6,16 @@
     - [5.2.3 Layer Contrastive Decoding (LayerCD)](#523-layer-contrastive-decoding-layercd)
     - [5.2.4 Instruction Contrastive Decoding (ICD)](#524-instruction-contrastive-decoding-icd)
     - [5.2.5 Context-aware Decoding (CAD)](#525-context-aware-decoding-cad)
+    - [5.2.6 Context-aware Decoding for Image](#526-context-aware-decoding-for-image)
+    - [5.2.7 Audio-Aware Decoding](#527-audio-aware-decoding)
+    - [5.2.8 Minimal Test-Time Intervention (MTI)](#528-minimal-test-time-intervention-mti)
+    - [5.2.9 总结](#529-总结)
   - [5.3 修改harness](#53-修改harness)
+    - [5.3. 进一步分析模型的修正修为](#53-进一步分析模型的修正修为)
+    - [5.3. Reflection Instruction 的用詞很重要](#53-reflection-instruction-的用詞很重要)
+    - [5.3. Verification 真的划算嗎？](#53-verification-真的划算嗎)
   - [5.4 修改model parameters(Reasoning)](#54-修改model-parametersreasoning)
+    - [5.4.  直接教模型自我修正](#54--直接教模型自我修正)
 - [X.其他](#x其他)
 
 
@@ -206,9 +214,9 @@
 
 <img src="img/20261230131458.png" width="50%">
 
-+ 上图就是论文的流程图，感觉不太靠谱~ 也是假设了模型本身生成的更错一点，借助了外部信息的更对一点。。。
++ 上图就是论文的流程图，也是假设了模型本身生成的更错一点，借助了外部信息的更对一点。。。 好像有点对，但又感觉不是那么靠谱？？
 
----
+### 5.2.6 Context-aware Decoding for Image 
 
 <img src="img/20261230165501.png" width="60%">
 
@@ -219,9 +227,210 @@
 
 <img src="img/20261230165342.png" width="60%">
 
+
+---
+
+<img src="img/20261231085834.png" width="60%">
+
++ 图自论文：[MASED: Multi-scale Adaptive Structural Evidence Decoding for Mitigating Object Hallucination in Large Vision-Language Models](https://arxiv.org/abs/2601.03500)
+  + 但是是v1版本，这论文也是牛逼，名字都改了: [SDCD: Structure-Disrupted Contrastive Decoding for Mitigating Hallucinations in Large Vision-Language Models](https://arxiv.org/pdf/2601.03500v1)
++ [Mask What Matters: Mitigating Object Hallucinations in Multimodal Large Language Models with Object-Aligned Visual Contrastive Decoding](https://arxiv.org/abs/2602.11737)
+
+
+### 5.2.7 Audio-Aware Decoding 
+
+<img src="img/20261231090911.png" width="60%">
+
++ [Reducing Object Hallucination in Large Audio-Language Models via Audio-Aware Decoding](https://arxiv.org/abs/2506.07233)
+
+More comparison
++ [How Contrastive Decoding Enhances Large Audio Language Models](https://arxiv.org/abs/2603.09232)
++ [Nudging Hidden States: Training-Free Model Steering for Chain-of-Thought Reasoning in Large Audio-Language Models](https://arxiv.org/abs/2603.14636)
+
+### 5.2.8 Minimal Test-Time Intervention (MTI)
+
+图自： [Less is More: Improving LLM Reasoning with Minimal Test-Time Intervention](https://arxiv.org/abs/2510.13940), 这个论文也有好几个版本，但是2026年的版本都差不多，看最新的就可以
+
+<img src="img/20261231092833.png" width="60%">
+
+<img src="img/20261231092847.png" width="60%">
+
+复习一下之前的`跨对话的KV Cache`, 详见: [3_加快语言模型的生成速度.md#3.5 跨对话的kv-cache](3_加快语言模型的生成速度.md#35-跨对话的kv-cache)
+
+<img src="img/20261231093556.png" width="60%">
+
+<img src="img/20261231091639.png" width="60%">
+
++ Figure 2: Comparison between CFG and MTI. MTI applies CFG exclusively to high-entropy tokens and reuses the
+conditional KV cache via negative prompt injection
+
+
+![](img/20261231091742.png)
+
++ Figure 3: Ablation study results on the selection of (a) entropy threshold, (b) ω in classifier-free guidance and (c)
+negative prompt in MTI.
+
+<img src="img/20261231093800.png" width="60%">
+
+图自：[Attention-space Contrastive Guidance for Efficient Hallucination Mitigation in LVLMs](https://arxiv.org/abs/2601.13707)
+
+### 5.2.9 总结
+
+**方法对比表**
+
+---
+
+| 方法 | 怎么拿到错误结果 | 改哪里 |
+| :--- | :--- | :--- |
+| Contrastive Decoding (CD) | 小模型 | output |
+| Decoding by Contrasting Layers (DoLa) | 浅层用 logit lens 生成的结果 | output |
+| Layer Contrastive Decoding (LayerCD) | 用浅层的 Image encoder layer (图像) | output |
+| Instruction Contrastive Decoding (ICD) | 降智咒语 | output |
+| Context-aware Decoding (CAD) | 移除 Context (例如 RAG 中的检索文档) | output |
+| Visual Contrastive Decoding (VCD) | 图像加噪声、打乱 Patch、盖住重要部分 | output |
+| Audio-aware Decoding (AAD) | 移除音频 | output |
+| Minimal Test-Time Intervention (MTI) | 降智咒语，目标: 减少算力消耗 | output |
+| Visual Information Steering with Token-logit Augmentation (VISTA) | 移除图像 | hidden representation |
+| Attention-space Contrastive Guidance (ACG) | 计算 Attention 时不考虑图像 | attention |
+
 ## 5.3 修改harness
+
+<img src="img/20261231094222.png" width="60%">
+
+B站视频链接：[《生成式AI时代下的机器学习 2025 Spring》第七讲：DeepSeek-R1 这类大型语言模型是如何进行「深度思考」（Reasoning）的？](https://www.bilibili.com/video/BV1EJM96BESq/?spm_id_from=333.788.videopod.episodes&vd_source=1019ffdc843339404e9df6ae52ff9e77&p=15)
+
+
+---
+
+<img src="img/20261231094447.png" width="60%">
+
+图自：[Can LLMs Correct Themselves? A Benchmark of Self-Correction in LLMs](https://arxiv.org/abs/2510.16062)
+Figure5 illustrates the average performance improvements achieved by each LLM utilizing external
+correction methods(S2)across various datasets.
+
+<img src="img/20261231094620.png" width="60%">
+
+图自：[RefineBench: Evaluating Refinement Capability of Language Models via Checklists](https://arxiv.org/abs/2511.22173)
+
+Figure 1: (Left) Strong LMs such as Claude-Sonnet-4 can self-refine effectively on AIME-24, where
+they already solve problems reasonably well in the first iteration. However, on saturated benchmarks
+such as MATH-500, there is little headroom for improvement, and on our proposed benchmark,
+REFINEBENCH, performance gains remain limited. Hence, REFINEBENCH serves as a testbed for
+measuring self-refinement capability of frontier LMs. (Right) The biggest bottleneck when an LM
+(Gemini-2.5-Pro) refines its output is that it often struggles to identify which aspects need to be
+corrected. In REFINEBENCH, beyond the self-refinement setting where the LM must independently
+identify and fix errors, we also introduce settings where partial hints are provided about what needs to
+be revised, or where the amount of feedback varies. This enables a systematic analysis of refinement
+capability.
+
+### 5.3. 进一步分析模型的修正修为
+
+<img src="img/20261231094924.png" width="60%">
+
+<img src="img/20261231095117.png" width="60%">
+
+<img src="img/20261231100200.png" width="60%">
+
+<img src="img/20261231095049.png" width="60%">
+
+图自：[Confidence v.s. Critique: A Decomposition of Self-Correction Capability for LLMs](https://arxiv.org/abs/2412.19513)
+
+### 5.3. Reflection Instruction 的用詞很重要
+
+[Confidence v.s. Critique: A Decomposition of Self-Correction Capability for LLMs](https://arxiv.org/abs/2412.19513)
+
+<img src="img/20261231102038.png" width="60%">
+
+![](img/20261231102220.png)
+
+### 5.3. Verification 真的划算嗎？
+
+<img src="img/20261231102312.png" width="60%">
+
+[When To Solve, When To Verify: Compute-Optimal Problem Solving and Generative Verification for LLM Reasoning](https://arxiv.org/abs/2504.01005)
+
+<img src="img/20261231102851.png" width="60%">
+
 
 ## 5.4 修改model parameters(Reasoning)
 
+<img src="img/20261231102940.png" width="60%">
+
+<img src="img/20261231103037.png" width="40%">
+
++ [When Do LLMs Admit Their Mistakes? Understanding The Role Of Model Belief In Retraction](https://arxiv.org/abs/2505.16170)
+
+
+### 5.4.  直接教模型自我修正
+
+<img src="img/20261231103139.png" width="60%">
+
++ [ReVISE: Learning to Refine at Test-Time via Intrinsic Self-Verification](https://arxiv.org/abs/2502.14565)
+
+![](img/20261231103200.png)
++ [ReVISE: Learning to Refine at Test-Time via Intrinsic Self-Verification](https://arxiv.org/abs/2502.14565)
++ [Training Language Models to Self-Correct via Reinforcement Learning](https://arxiv.org/abs/2409.12917)
+
+
+<img src="img/20261231103723.png" width="60%">
+
+
+<img src="img/20261231105549.png" width="60%">
+
+放的是个新闻链接[The cost of thinking](https://news.mit.edu/2025/cost-of-thinking-1119)
++ 但是图实际上来自这个新闻里对应的论文链接
++ [The cost of thinking is similar between large reasoning models and humans](https://www.pnas.org/doi/10.1073/pnas.2520077122)
+
+
+![](img/20261231105717.png)
+这三个推荐的论文都是2025年2月的
++ [Compositional Generalization from Learned Skills via CoT Training: A Theoretical and Structural Analysis for Reasoning](https://arxiv.org/abs/2502.04667)
++ [Task Generalization With AutoRegressive Compositional Structure: Can Learning From D Tasks Generalize to DT Tasks?](https://arxiv.org/abs/2502.08991)
++ [Beyond In-Distribution Success: Scaling Curves of CoT Granularity for Language Model Generalization](https://arxiv.org/abs/2502.18273)
+
+---
+
+![](img/20261231105747.png)
+
+
+<img src="img/20261231105858.png" width="80%">
+
+图自: [Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model?](https://arxiv.org/abs/2504.13837)
++ Figure 1: (Left) The effect of current RLVR on LLM’s reasoning ability. Search trees are generated by repeated sampling
+from the base and RLVR-trained models for a given problem. Grey indicates paths that are unlikely to be sampled by
+the model, while black indicates paths that are likely to be sampled. Green indicates correct paths, which has positive
+rewards. Our key finding is that all reasoning paths in the RLVR model are already present in the base model. For certain
+problems like Problem A, RLVR training biases the distribution toward rewarded paths, improving sampling efficiency.
+However, this comes at the cost of reduced scope of reasoning capacity: For other problems like Problem B, the base
+model contains the correct path, whereas that of the RLVR model does not. (Right) As RLVR training progresses, the
+average performance (i.e., pass@1) improves, but the coverage of solvable problems (i.e., pass@256) decreases, indicating a
+reduction in LLM’s reasoning boundary
+
+<img src="img/20261231131218.png" width="60%">
+
+图自: [Reasoning with Sampling: Your Base Model is Smarter Than You Think](https://arxiv.org/abs/2510.14901)
++ Figure 1: Our sampling algorithm can match and outperform RL-posttraining. Left: we compare our sampling algorithm (ours) against the base model (base) and RL-posttraining (GRPO) on three verifiable reasoning
+tasks (MATH500, HumanEval, GPQA). Right: we compare them on an unverifiable general task (AlpacaEval2.0). Our algorithm achieves comparable performance to GRPO within the posttraining domain (MATH500)
+but can outperform on out-of-domain tasks such as HumanEval and AlpacaEval.
+
+
+![](img/20261231131326.png)
+
+
+<img src="img/20261231131433.png" width="80%">
+
++ 图自[Reinforcement Learning with Verifiable Rewards Implicitly Incentivizes Correct Reasoning in Base LLMs](https://arxiv.org/abs/2506.14245)
++ Figure 1: An illustration of our perspective: RLVR implicitly incentivizes correct reasoning in
+base LLMs. We visualize how different explanation frameworks lead to varying reasoning paths
+being activated, with our perspective shown in the lower left and a recent popular hypothesis explaining Pass@K observations (Yue et al., 2025) summarized in the upper left. In this diagram,
+the line width represents the sampling probability of a reasoning path, while the color distinguishes
+correct paths (green) from incorrect ones (red). If all reasoning paths after applying RLVR are already present in the base model, the reasoning model merely adjusts the sampling probabilities of
+these existing paths (visualized in dashed lines). This hypothesis effectively accounts for the key
+observation shown in the upper-right part, where, for a moderately large K, a base LLM can catch
+up to the reasoning model after RLVR using the Pass@K metric. In this study, we unveil the extended reasoning capability boundary in math tasks using a refined metric, CoT-Pass@K, which
+emphasizes both the correctness of answers and the validity of reasoning CoTs.
+
+
++ [The Debate on RLVR Reasoning Capability Boundary: Shrinkage, Expansion, or Both? A Two-Stage Dynamic View](https://arxiv.org/abs/2510.04028)
 
 # X.其他
